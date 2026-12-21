@@ -32,3 +32,12 @@ Build with docker build -t cricpulse . and run with docker run --rm -p 3000:3000
 ChatGPT Codex translated the brief, wrote application code, tests, styling and documentation, ran local checks and corrected the bucket schema after inspecting the challenge screenshot. The optional runtime model generates commentary and classifies chat and questions. The participant must review and explain the code before submission.
 
 See [hosting setup and verification](DEPLOYMENT.md) for the free demo deployment. Codex also implemented compact history, quota controls, replay tests and the smoke check.
+
+## Mobile app and predictions
+The installable web app uses one React client on phones and desktop. On HTTPS or localhost open the install button in the header. The service worker caches the app shell. Offline reload shows the most recent score with its timestamp. Live participation needs a network connection. This project does not ship a native APK.
+
+To generate a standalone offline demonstration run `node build.mjs preview.html`. The demo uses local state, guest access, synthetic deliveries, pause and next-ball controls. The demo does not connect to the server or to Gemini. Reloading the demo resets it.
+
+In the live app sign in, choose a range and press Lock prediction. At 16.1 overs the 17th over is in progress, so the next available over is 18. Its first delivery locks it, including a wide or no-ball. GET /api/matches/demo/predictions/me requires a bearer token and returns the latest 20 picks plus total points. The server records actual runs and points when the over ends. Picks for unplayed overs are void. Rows settled before the history upgrade have no actual run total.
+
+The live scorecard aggregates recorded deliveries for this innings. Bowlers rotate through five simulated players. All simulated wickets count for the bowler. No-ball extras have no bat runs in this simplified engine. The redesigned interface and stadium artwork were generated with AI assistance. Inter, Barlow Condensed, flag-icons and Lucide are bundled locally. See /credits.txt for package license notices.

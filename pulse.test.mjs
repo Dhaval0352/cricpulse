@@ -106,3 +106,17 @@ test("API and live fan-out", { timeout: 15000 }, async (t) => {
   await req("auth/logout", {});
   await req(p + "chat", { text: "test" }, 401);
 });
+test("16.1 means over 17 is running, 18 is open, and a wide also locks its over", async () => {
+  const { targetFor } = await import("./engine.mjs");
+  let b = null;
+  for (let i = 0; i < 96; i++) b = bowl(b, 0);
+  assert.equal(targetFor(b).over, 17);
+  assert.equal(targetFor(bowl(b, "Wd")).over, 18);
+  b = bowl(b, 1);
+  assert.equal(b.overs, "16.1");
+  assert.equal(targetFor(b).over, 18);
+  while (b.legal < 115) b = bowl(b, 0);
+  assert.equal(targetFor(b), null);
+  while (!b.end) b = bowl(b, 0);
+  assert.deepEqual(targetFor(b), { innings: 2, over: 1 });
+});

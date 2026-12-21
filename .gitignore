@@ -2,3 +2,9 @@ node_modules/
 *.db*
 .env
 public/app.js
+public/*.woff2
+public/au.svg
+public/in.svg
+public/credits.txt
+
+preview.html

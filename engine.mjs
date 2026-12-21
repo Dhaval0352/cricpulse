@@ -28,35 +28,7 @@ export function bowl(
   if (!s.legal || s.legal % 6 === 0) {
     if (fresh || prev.complete) s.overRuns = 0;
   }
-  const batter = (
-    s.inning % 2
-      ? [
-          "Rao",
-          "Patel",
-          "Singh",
-          "Shah",
-          "Khan",
-          "Roy",
-          "Das",
-          "Gill",
-          "Sen",
-          "Dev",
-          "Jain",
-        ]
-      : [
-          "Bell",
-          "Hall",
-          "King",
-          "Pope",
-          "Wood",
-          "Smith",
-          "Brown",
-          "Lee",
-          "Finch",
-          "Green",
-          "West",
-        ]
-  )[s.a];
+  const batter = squad(s.inning)[s.a];
   s.bat[batter] = (s.bat[batter] || 0) + (extra ? 0 : r);
   s.runs += r;
   s.overRuns += r;
@@ -79,4 +51,42 @@ export function bowl(
     time: Date.now(),
     commentary: null,
   };
+}
+
+export function squad(inning) {
+  return inning % 2
+    ? [
+        "Rao",
+        "Patel",
+        "Singh",
+        "Shah",
+        "Khan",
+        "Roy",
+        "Das",
+        "Gill",
+        "Sen",
+        "Dev",
+        "Jain",
+      ]
+    : [
+        "Bell",
+        "Hall",
+        "King",
+        "Pope",
+        "Wood",
+        "Smith",
+        "Brown",
+        "Lee",
+        "Finch",
+        "Green",
+        "West",
+      ];
+}
+export function targetFor(b) {
+  if (b.end) return { innings: b.inning + 1, over: 1 };
+  if (b.over === 20) return null;
+  return { innings: b.inning, over: b.over + 1 };
+}
+export function bowlerFor(b) {
+  return squad(b.inning + 1)[6 + ((b.over - 1) % 5)];
 }

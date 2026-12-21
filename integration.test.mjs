@@ -182,3 +182,24 @@ test(
     );
   },
 );
+test("personal pick history, distinguishes live and settled picks and stays private", async (t) => {
+  const { req, fan, admin } = await fixture(t);
+  const a = await fan("ada"),
+    other = await fan("bob");
+  const path = p + "predictions/me";
+  await req(path, undefined, "", 401);
+  let b = await req(p + "simulate", {}, admin);
+  const choice = { innings: b.innings, over: 2, bucket: "6-10" };
+  await req(p + "predictions", choice, a);
+  const saved = await req(path, undefined, a);
+  assert.equal(saved.picks[0].bucket, "6-10");
+  assert.equal(saved.picks[0].score, null);
+  assert.equal((await req(path, undefined, other)).picks.length, 0);
+  while (b.over === 1) b = await req(p + "simulate", {}, admin);
+  await req(p + "predictions", choice, other, 409);
+  assert.equal((await req(path, undefined, a)).picks[0].score, null);
+  while (!b.complete && !b.end) b = await req(p + "simulate", {}, admin);
+  const settled = await req(path, undefined, a);
+  assert.equal(settled.picks[0].actual, b.overRuns);
+  assert.equal(settled.total, points(choice.bucket, b.overRuns));
+});

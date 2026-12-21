@@ -1,49 +1,637 @@
-import React, { useState as state, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
-if ("serviceWorker" in navigator)
-  navigator.serviceWorker.register("/sw.js").catch(() => {});
+import {
+  Radio,
+  ChartNoAxesColumn,
+  Target,
+  MessagesSquare,
+  Sparkles,
+  ArrowRight,
+  Activity,
+  Trophy,
+  ChevronRight,
+  LockKeyhole,
+  Check,
+  Download,
+  Send,
+  Play,
+  Pause,
+  X,
+  UserRound,
+  Timer,
+  History,
+  ChevronDown,
+  ChevronUp,
+} from "lucide-react";
+import {
+  bowl,
+  squad,
+  bowlerFor,
+  targetFor,
+  points,
+  buckets,
+} from "./engine.mjs";
+
+const demo = __DEMO__,
+  root = "matches/demo/";
+const tabs = [
+  ["Match", Radio],
+  ["Scorecard", ChartNoAxesColumn],
+  ["Predict", Target],
+  ["Fan chat", MessagesSquare],
+  ["Ask AI", Sparkles],
+];
+const keyFor = (x) => (x ? x.innings + "-" + x.over : "");
+const empty = { picks: [], total: 0 };
+const sample = () => {
+  let balls = [];
+  for (const e of [
+    1,
+    4,
+    0,
+    1,
+    1,
+    2,
+    0,
+    6,
+    0,
+    0,
+    4,
+    1,
+    0,
+    1,
+    "W",
+    0,
+    4,
+    2,
+    4,
+    1,
+    0,
+    0,
+    1,
+    0,
+    1,
+    2,
+    4,
+    1,
+    6,
+    0,
+    1,
+    0,
+    1,
+    1,
+    "W",
+    0,
+    0,
+    1,
+    0,
+    4,
+    1,
+    2,
+    1,
+    4,
+    1,
+    0,
+    0,
+    1,
+    2,
+    1,
+    6,
+    0,
+    4,
+    1,
+    1,
+    0,
+    0,
+    1,
+    1,
+    1,
+    6,
+    0,
+    1,
+    1,
+    "W",
+    2,
+    4,
+    0,
+    1,
+    6,
+  ])
+    balls.push(bowl(balls.at(-1), e));
+  return balls;
+};
+let installEvent;
+if (!demo) {
+  if ("serviceWorker" in navigator)
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    installEvent = e;
+  });
+}
+function runs(x) {
+  return ["Wd", "Nb"].includes(x.event) ? 1 : Number(x.event) || 0;
+}
+function overs(n) {
+  return Math.floor(n / 6) + "." + (n % 6);
+}
+function stats(balls) {
+  const bats = {},
+    bowlers = {},
+    totals = [];
+  for (const x of balls) {
+    const batter = (bats[x.batter] ??= {
+      name: x.batter,
+      r: 0,
+      n: 0,
+      fours: 0,
+      sixes: 0,
+    });
+    const bowler = (bowlers[bowlerFor(x)] ??= {
+      name: bowlerFor(x),
+      r: 0,
+      n: 0,
+      w: 0,
+    });
+    if (!["Nb", "Wd"].includes(x.event)) {
+      bowler.n++;
+      batter.n++;
+      batter.r += runs(x);
+    }
+    if (x.event === 4) batter.fours++;
+    if (x.event === 6) batter.sixes++;
+    if (x.event === "W") {
+      bowler.w++;
+      batter.out = true;
+    }
+    bowler.r += runs(x);
+    totals[x.over - 1] = x.overRuns;
+  }
+  return { bats, bowlers, totals };
+}
+function Chip({ x }) {
+  return <span className={"chip v" + x.event}>{x.event}</span>;
+}
+function Hero({ b, balls, online, paused }) {
+  const india = b.inning % 2,
+    items = balls.filter((x) => x.over === b.over);
+  const number = b.legal % 6 || (b.complete ? 6 : 0);
+  return (
+    <section className="hero">
+      <div className="field">
+        <div className="matchType">
+          <span className={"live " + (!online || paused ? "off" : "")}>
+            <i />
+            {!online
+              ? "Connecting"
+              : paused
+                ? "Paused"
+                : demo
+                  ? "Demo"
+                  : "Live"}
+          </span>
+          T20 Simulation <s /> Innings {b.inning}
+        </div>
+        <div className="teams">
+          <i className={india ? "india" : "aus"} />
+          {india ? "India" : "Australia"}
+          <small>vs</small>
+          <i className={india ? "aus" : "india"} />
+          {india ? "Australia" : "India"}
+        </div>
+        <div className="score">
+          <strong>
+            {b.runs}
+            <span>/</span>
+            {b.wickets}
+          </strong>
+          <div>
+            <b>{b.overs}</b> / 20 overs
+          </div>
+        </div>
+        <div className="metrics">
+          Run rate <b>{b.rate}</b>
+          <s />{" "}
+          {b.end ? (
+            "Innings complete"
+          ) : (
+            <>
+              Balls left <b>{120 - b.legal}</b>
+            </>
+          )}
+        </div>
+      </div>
+      <div className="strip">
+        <b>Over {b.over}</b>
+        <div className="chips">
+          {items.map((x) => (
+            <Chip key={x.seq} x={x} />
+          ))}
+          {!b.end &&
+            Array.from({ length: 6 - number }, (_, i) => (
+              <i className="chip dot" key={i} />
+            ))}
+        </div>
+        <strong>
+          {b.overRuns} {b.overRuns === 1 ? "run" : "runs"}
+        </strong>
+      </div>
+    </section>
+  );
+}
+function CricketBat() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="21"
+      height="21"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+    >
+      <path d="m3 16 10-10 5 5-10 10Z M15.5 8.5 22 2" />
+      <circle cx="19" cy="19" r="2.6" />
+    </svg>
+  );
+}
+function Batting({ b, stats, full, go }) {
+  const [strike, second] = [squad(b.inning)[b.a], squad(b.inning)[b.b]];
+  const active = [strike, second].filter(Boolean);
+  const names =
+    full || b.end
+      ? [...new Set([...Object.keys(stats.bats), ...active])]
+      : active;
+  const bowling = full ? Object.keys(stats.bowlers) : [bowlerFor(b)];
+  return (
+    <article>
+      <div className="heading">
+        <h2>
+          <CricketBat />
+          {full ? "Batting" : "At the crease"}
+        </h2>
+        {!full && (
+          <button className="more" onClick={() => go(1)}>
+            Scorecard <ChevronRight />
+          </button>
+        )}
+      </div>
+      <table>
+        <thead>
+          <tr>
+            {["Batter", "R", "B", "4s", "6s", "SR"].map((n) => (
+              <th key={n}>{n}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {names.map((name) => {
+            const x = stats.bats[name] || { r: 0, n: 0, fours: 0, sixes: 0 };
+            return (
+              <tr key={name}>
+                <td>
+                  {name}
+                  {!b.end && name === strike && (
+                    <em aria-label="on strike"> *</em>
+                  )}
+                  {x.out && <small> out</small>}
+                </td>
+                <td>
+                  <b>{x.r}</b>
+                </td>
+                <td>{x.n}</td>
+                <td>{x.fours}</td>
+                <td>{x.sixes}</td>
+                <td>{x.n ? ((x.r * 100) / x.n).toFixed(1) : "—"}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <table>
+        <thead>
+          <tr>
+            {["Bowler", "O", "R", "W", "Econ"].map((n) => (
+              <th key={n}>{n}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {bowling.map((name) => {
+            const x = stats.bowlers[name];
+            return (
+              <tr key={name}>
+                <td>{name}</td>
+                <td>{overs(x.n)}</td>
+                <td>{x.r}</td>
+                <td>
+                  <b>{x.w}</b>
+                </td>
+                <td>{x.n ? ((x.r * 6) / x.n).toFixed(2) : "—"}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </article>
+  );
+}
+function Chart({ totals }) {
+  const peak = Math.max(...totals, 1);
+  return (
+    <article>
+      <h2>
+        <ChartNoAxesColumn />
+        Runs by over
+      </h2>
+      <div className="bars">
+        {totals.map((r, i) => (
+          <div key={i}>
+            <b>{r}</b>
+            <meter
+              min="0"
+              max={peak}
+              value={r}
+              aria-label={"Over " + (i + 1)}
+            />
+            <small>{i + 1}</small>
+          </div>
+        ))}
+      </div>
+    </article>
+  );
+}
+function Feed({ balls }) {
+  const [filter, setFilter] = useState("All"),
+    [more, expand] = useState(false);
+  const list = balls
+    .filter(
+      (x) =>
+        filter === "All" ||
+        (filter === "Wickets" ? x.event === "W" : [4, 6].includes(x.event)),
+    )
+    .reverse();
+  return (
+    <article>
+      <div className="heading">
+        <h2>
+          <Activity />
+          Ball by ball
+        </h2>
+        <small>Latest first</small>
+      </div>
+      <div className="filters">
+        {["All", "Boundaries", "Wickets"].map((f) => (
+          <button
+            key={f}
+            aria-pressed={f === filter}
+            onClick={() => {
+              setFilter(f);
+              expand(false);
+            }}
+          >
+            {f}
+          </button>
+        ))}
+      </div>
+      {!list.length && <p>No {filter.toLowerCase()} so far.</p>}
+      {list.slice(0, more ? undefined : 6).map((x) => (
+        <div className="row" key={x.seq}>
+          <small>{x.overs}</small>
+          <Chip x={x} />
+          <div>
+            <b>
+              {bowlerFor(x)} to {x.batter}
+            </b>
+            <div>
+              {x.commentary ||
+                {
+                  W: "Wicket!",
+                  Wd: "Wide, one extra",
+                  Nb: "No ball, one extra",
+                  0: "Dot ball",
+                  1: "Single",
+                  4: "Four!",
+                  6: "Six!",
+                }[x.event] ||
+                x.event + " runs"}
+            </div>
+          </div>
+          <small>
+            {x.runs}/{x.wickets}
+          </small>
+        </div>
+      ))}
+      {list.length > 6 && (
+        <button className="more center" onClick={() => expand(!more)}>
+          {more ? "Show recent" : "Full innings"}
+          {more ? <ChevronUp /> : <ChevronDown />}
+        </button>
+      )}
+    </article>
+  );
+}
+function HistoryRows({ mine, b, short }) {
+  return mine.picks
+    .filter((p) => keyFor(p) !== keyFor(targetFor(b)))
+    .slice(0, short ? 2 : 20)
+    .map((p) => (
+      <div className="result" key={keyFor(p)}>
+        <div>
+          <b>Over {p.over}</b> <small>· Innings {p.innings}</small>
+          <div>
+            Your pick {p.bucket}
+            {p.actual != null ? " · Actual " + p.actual : ""}
+          </div>
+        </div>
+        <em>
+          {p.voided
+            ? "Voided"
+            : p.score != null
+              ? "+" + p.score + " pts"
+              : b.inning === p.innings && b.over === p.over
+                ? "In play · " + b.overRuns + " runs"
+                : "Saved"}
+        </em>
+      </div>
+    ));
+}
+function Prediction({ b, mine, auth, submit, busy, online, go, short }) {
+  const [choice, choose] = useState(null);
+  const target = targetFor(b),
+    key = keyFor(target);
+  const pick = mine.picks.find((p) => keyFor(p) === key);
+  const active = pick?.bucket || (choice?.key === key && choice.bucket);
+  const remaining = b.complete || b.end ? 0 : 6 - (b.legal % 6);
+  return (
+    <article className="prediction">
+      <div className="heading">
+        <h2>
+          <Target />
+          Predict runs
+        </h2>
+        <span className="pts">
+          <Trophy />
+          {mine.total} pts
+        </span>
+      </div>
+      {target ? (
+        <>
+          <h3>
+            How many runs in <em>over {target.over}?</em>
+          </h3>
+          <div className="timer">
+            <Timer />
+            {b.end
+              ? "Next innings starts shortly"
+              : remaining
+                ? "Over " +
+                  b.over +
+                  " in play · " +
+                  remaining +
+                  " legal ball" +
+                  (remaining > 1 ? "s" : "") +
+                  " left"
+                : "Closes on the next delivery"}
+          </div>
+          <div className="choices">
+            {buckets.map((bucket) => (
+              <button
+                key={bucket}
+                disabled={!!pick || busy || !online}
+                aria-pressed={active === bucket}
+                onClick={() => choose({ key, bucket })}
+              >
+                {bucket.replace("-", "–")}
+              </button>
+            ))}
+          </div>
+          <button
+            className="primary wide"
+            disabled={!online || busy || !!pick || (!active && !!auth)}
+            onClick={() => submit(target, active)}
+          >
+            {pick ? (
+              <>
+                <Check />
+                Saved for over {pick.over} · {pick.bucket}
+              </>
+            ) : !auth ? (
+              <>
+                <UserRound />
+                Sign in to predict
+              </>
+            ) : (
+              <>
+                <LockKeyhole />
+                Lock prediction
+              </>
+            )}
+          </button>
+          <div className="rules">
+            Exact pick <b>+10</b>
+            <s /> One range away <b>+3</b>
+          </div>
+        </>
+      ) : (
+        <p>Final over in progress. Picks reopen at the innings break.</p>
+      )}
+      {short && <HistoryRows mine={mine} b={b} short />}
+      {short && mine.picks.length > 0 && (
+        <button className="more center" onClick={() => go(2)}>
+          My predictions <ArrowRight />
+        </button>
+      )}
+    </article>
+  );
+}
+function Ranks({ leaders, auth }) {
+  return (
+    <article>
+      <h2>
+        <Trophy />
+        Leaderboard
+      </h2>
+      {!leaders.length ? (
+        <p>Rankings appear after a predicted over ends.</p>
+      ) : (
+        leaders.map((x, i) => (
+          <div className="rank" key={x.uid}>
+            <span>{i + 1}</span>
+            <b>
+              {x.name}
+              {auth?.user.id === x.uid ? " (you)" : ""}
+            </b>
+            <em>{x.points} pts</em>
+          </div>
+        ))
+      )}
+    </article>
+  );
+}
 function App() {
-  const [balls, B] = state([]),
-    [online, O] = state(false),
-    [chat, C] = state([]),
-    [leaders, L] = state([]),
-    [meta, M] = state({}),
-    [tab, T] = state("Predict"),
-    [auth, A] = state(null),
-    [mode, F] = state(""),
-    [notice, N] = state(""),
-    [answer, Q] = state(""),
-    [busy, D] = state(false),
-    [pick, P] = state(null);
-  async function post(path, data) {
+  const [step, advance] = useState(0),
+    [page, setPage] = useState(0),
+    [balls, B] = useState(() => (demo ? sample() : [])),
+    [online, O] = useState(demo),
+    [chat, C] = useState([]),
+    [leaders, L] = useState([]),
+    [ai, M] = useState(false),
+    [auth, A] = useState(demo ? { user: { id: 0, name: "Guest" } } : null),
+    [mode, F] = useState(""),
+    [notice, N] = useState(""),
+    [answer, Q] = useState(""),
+    [busy, D] = useState(false),
+    [mine, P] = useState(empty),
+    [paused, pause] = useState(false),
+    [question, ask] = useState(""),
+    [error, E] = useState(""),
+    [sync, S] = useState(0);
+  const latest = useRef(0);
+  const b = balls.at(-1);
+  function go(i) {
+    setPage(i);
+    window.scrollTo(0, 0);
+  }
+  async function request(path, data) {
     const r = await fetch("/api/" + path, {
-      method: "POST",
+      method: data ? "POST" : "GET",
       headers: {
         "Content-Type": "application/json",
-        Authorization: "Bearer " + auth?.token,
+        Authorization: "Bearer " + (auth?.token || ""),
       },
       body: JSON.stringify(data),
+      cache: "no-store",
     });
     const x = await r.json();
     if (!r.ok) {
-      if (r.status === 401) A(null);
-      throw Error(x.error);
+      if (r.status === 401) {
+        A(null);
+        P(empty);
+      }
+      throw Error(x.error || "Request failed");
     }
     return x;
   }
   useEffect(() => {
+    if (demo) return;
     let seq = 0,
       ws,
-      timer;
+      timer,
+      disposed = false;
     async function connect() {
       try {
-        const m = await (await fetch("/api/matches")).json();
-        M(m);
+        const m = await request("matches");
+        if (disposed) return;
+        M(m.ai);
         C(m.chat);
         L(m.leaders);
         if (!seq || m.recent[0].seq < seq) {
-          B(m.recent);
+          B(m.deliveries);
           seq = m.recent[0].seq;
+        } else {
+          B((a) =>
+            a.map((d) => m.deliveries.find((v) => v.seq === d.seq) || d),
+          );
         }
         ws = new WebSocket(
           (location.protocol === "https:" ? "wss://" : "ws://") +
@@ -51,10 +639,13 @@ function App() {
             "/ws?matchId=demo&since=" +
             seq,
         );
-        ws.onopen = () => O(true);
+        ws.onopen = () => {
+          O(true);
+          S((x) => x + 1);
+        };
         ws.onclose = () => {
           O(false);
-          timer = setTimeout(connect, 1500);
+          if (!disposed) timer = setTimeout(connect, 1500);
         };
         ws.onmessage = (e) => {
           const x = JSON.parse(e.data);
@@ -64,79 +655,123 @@ function App() {
               return;
             }
             seq = x.seq;
-            B((a) => [x, ...a].slice(0, 30));
+            B((a) => (a.at(-1)?.inning === x.inning ? [...a, x] : [x]));
           }
-          if (x.type === "chat") C((a) => [...a, x].slice(-30));
-          if (x.type === "leaderboard") L(x.leaders);
+          if (x.type === "chat") C((a) => [...a, x].slice(-40));
+          if (x.type === "leaderboard") {
+            L(x.leaders);
+            S((n) => n + 1);
+          }
           if (x.type === "commentary")
             B((a) =>
-              a.map((b) =>
-                b.seq === x.seq ? { ...b, commentary: x.commentary } : b,
+              a.map((y) =>
+                y.seq === x.seq ? { ...y, commentary: x.commentary } : y,
               ),
             );
         };
       } catch {
-        timer = setTimeout(connect, 2000);
+        if (!disposed) timer = setTimeout(connect, 2000);
       }
     }
     connect();
     return () => {
+      disposed = true;
       clearTimeout(timer);
       ws?.close();
     };
   }, []);
-  async function run(fn) {
-    D(true);
-    N("");
-    try {
-      await fn();
-    } catch (e) {
-      N(e.message);
-    } finally {
-      D(false);
-    }
-  }
-  const b = balls[0];
   useEffect(() => {
-    if (b)
+    if (!demo) return;
+    const nextBall = () => {
+      const x = bowl(b);
+      B((a) => (b.end ? [x] : [...a, x]));
+      if (x.complete || x.end) {
+        let total = mine.total;
+        const picks = mine.picks.map((p) => {
+          if (p.innings !== x.inning) return p;
+          if (x.end && p.over > x.over) return { ...p, voided: 1 };
+          if (p.over !== x.over) return p;
+          const score = points(p.bucket, x.overRuns);
+          total += score;
+          L([{ uid: 0, name: "Guest", points: total }]);
+          return { ...p, score, actual: x.overRuns };
+        });
+        P({ total, picks });
+      }
+    };
+    if (step) {
+      advance(0);
+      nextBall();
+      return;
+    }
+    if (paused) return;
+    const timer = setTimeout(nextBall, 2500);
+    return () => clearTimeout(timer);
+  }, [b, paused, mine, step]);
+  useEffect(() => {
+    if (!demo && b)
       try {
         localStorage.setItem("score", JSON.stringify(b));
       } catch {}
   }, [b]);
-  if (!b) {
+  useEffect(() => {
+    if (demo || !auth) return;
+    const id = ++latest.current;
+    request(root + "predictions/me")
+      .then((x) => {
+        if (id === latest.current) P(x);
+      })
+      .catch(() =>
+        N("Could not refresh your picks. Reconnect or sign in again."),
+      );
+    return () => {
+      latest.current++;
+    };
+  }, [auth, sync, b?.over, b?.inning]);
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => N(""), 4500);
+    return () => clearTimeout(t);
+  }, [notice]);
+  async function run(fn) {
+    D(true);
+    E("");
     try {
-      const saved = JSON.parse(localStorage.getItem("score"));
-      if (saved)
-        return (
-          <main>
-            <h1>CricPulse • Saved score</h1>
-            <p>
-              Reconnecting… Last update {new Date(saved.time).toLocaleString()}
-            </p>
-            <h2>
-              {saved.inning % 2 ? "India" : "Australia"} {saved.runs}/
-              {saved.wickets} • {saved.overs} overs
-            </h2>
-          </main>
-        );
-    } catch {}
+      await fn();
+    } catch (e) {
+      if (mode) E(e.message);
+      else N(e.message);
+    } finally {
+      D(false);
+    }
   }
-  if (!b)
-    return (
-      <main role="status">
-        Connecting to CricPulse… Retrying automatically.
-      </main>
-    );
-  const over = b.end ? 1 : b.over + 1,
-    inning = b.inning + Number(b.end),
-    locked = pick?.innings === inning && pick.over === over;
-  const current = balls.filter((x) => x.inning === b.inning);
-  function chip(x) {
-    return (
-      <span key={x.seq} className={"ball v" + x.event}>
-        {x.event}
-      </span>
-    );
+  function open(mode) {
+    E("");
+    F(mode);
+  }
+  function predict(target, bucket) {
+    if (!auth) {
+      open("login");
+      return;
+    }
+    if (!bucket) return;
+    run(async () => {
+      const data = { ...target, bucket };
+      try {
+        const saved = demo ? data : await request(root + "predictions", data);
+        latest.current++;
+        P((a) => ({
+          ...a,
+          picks: [
+            saved,
+            ...a.picks.filter((p) => keyFor(p) !== keyFor(saved)),
+          ].slice(0, 20),
+        }));
+        N("Saved · Over " + target.over + " · " + bucket + " runs");
+      } finally {
+        S((i) => i + 1);
+      }
+    });
   }
   function submit(e) {
     e.preventDefault();
@@ -144,263 +779,415 @@ function App() {
       data = Object.fromEntries(new FormData(f));
     run(async () => {
       if (mode) {
-        A(await post("auth/" + mode, data));
-        F("");
+        A(await request("auth/" + mode, data));
+        open("");
         return;
       }
-      if (tab === "Chat") await post("matches/demo/chat", data);
-      else {
-        const x = await post("matches/demo/ask", data);
-        Q(x.answer + " • Ball #" + x.seq);
+      if (page === 3) {
+        if (!data.text.trim()) throw Error("Enter a message");
+        if (demo)
+          C((a) => [...a, { id: Date.now(), name: "You", text: data.text }]);
+        else await request(root + "chat", data);
+        f.reset();
+      } else {
+        let top = Math.max(...Object.values(b.bat));
+        const response = demo
+          ? {
+              answer:
+                new Map([
+                  [
+                    "score",
+                    b.runs + "/" + b.wickets + " after " + b.overs + " overs",
+                  ],
+                  ["wickets", b.wickets + " wickets"],
+                  ["rate", b.rate + " runs per over"],
+                  ["last", b.batter + " • " + b.event],
+                  [
+                    "top scorer",
+                    Object.keys(b.bat)
+                      .filter((k) => b.bat[k] === top)
+                      .join(", ") +
+                      " — " +
+                      top +
+                      " runs",
+                  ],
+                ]).get(question.trim().toLowerCase().replace("?", "")) ||
+                "Try one of the available questions in this offline demo.",
+              seq: b.seq,
+            }
+          : await request(root + "ask", data);
+        Q({ ...response, question });
+        ask("");
       }
-      f.reset();
     });
   }
+  if (!b) {
+    let saved;
+    try {
+      saved = JSON.parse(localStorage.getItem("score"));
+    } catch {}
+    return (
+      <main>
+        <h1>CricPulse</h1>
+        {saved && (
+          <>
+            <h2>Saved score · {saved.inning % 2 ? "India" : "Australia"}</h2>
+            <h1>
+              {saved.runs}/{saved.wickets} • {saved.overs} overs
+            </h1>
+            <p>{new Date(saved.time).toLocaleString()}</p>
+          </>
+        )}
+        <p role="status">Connecting to the match… Retrying automatically.</p>
+      </main>
+    );
+  }
+  const figures = stats(balls);
+  const prediction = { b, mine, auth, submit: predict, busy, online, go };
   return (
     <>
       <header>
-        <div>
-          <strong>
-            <svg width="36" height="28" viewBox="0 0 36 28" aria-hidden="true">
-              <path
-                d="M1 15H9L14 4L21 24L26 15H35"
-                stroke="currentColor"
-                strokeWidth="4"
-                fill="none"
-              />
-            </svg>
-            CricPulse
-          </strong>
-          <small>EVERY BALL. EVERY BEAT.</small>
-          <button
-            disabled={busy}
-            onClick={() =>
-              auth
-                ? run(async () => {
-                    await post("auth/logout", {});
-                    A(null);
-                    P(null);
-                    Q("");
-                  })
-                : (F("login"), N(""))
-            }
-          >
-            {auth ? "Sign out" : "Sign in"}
+        <div className="container">
+          <button className="logo" onClick={() => go(0)}>
+            <i />
+            Cric<span>Pulse</span>
           </button>
+          <nav>
+            {tabs.map(([name, Icon], i) => (
+              <button
+                key={name}
+                aria-current={page === i ? "page" : undefined}
+                onClick={() => go(i)}
+              >
+                <Icon />
+                {name}
+              </button>
+            ))}
+          </nav>
+          <div className="actions">
+            {demo ? (
+              <>
+                <button className="step" onClick={() => advance(1)}>
+                  Next ball
+                </button>
+                <button className="action" onClick={() => pause(!paused)}>
+                  {paused ? <Play /> : <Pause />}
+                  {paused ? "Resume" : "Pause"}
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  className="install"
+                  aria-label="Install app"
+                  title="Install app"
+                  onClick={() => {
+                    if (installEvent) {
+                      installEvent.prompt();
+                      installEvent = null;
+                    } else open("install");
+                  }}
+                >
+                  <Download />
+                </button>
+                <button
+                  className="action"
+                  disabled={busy}
+                  onClick={() =>
+                    auth
+                      ? run(async () => {
+                          await request("auth/logout", {});
+                          A(null);
+                          P(empty);
+                          Q("");
+                        })
+                      : open("login")
+                  }
+                >
+                  <UserRound />
+                  {auth ? "Sign out" : "Sign in"}
+                </button>
+              </>
+            )}
+          </div>
         </div>
       </header>
       <main>
-        <div className="line">
-          <h1>Match centre</h1>
-          <b className={online ? "green" : ""}>
-            {online ? "● LIVE" : "Reconnecting…"}
-          </b>
-        </div>
-        <section className="hero">
-          <div className="label">T20 SIMULATION　 /　 INNINGS {b.inning}</div>
-          <h2>
-            {b.inning % 2 ? "India" : "Australia"}{" "}
-            <em>vs {b.inning % 2 ? "Australia" : "India"}</em>
-          </h2>
-          <div className="score">
-            {b.runs}
-            <i>/</i>
-            {b.wickets} <em>{b.overs} overs</em>
+        {page === 0 ? (
+          <Hero {...{ b, balls, online, paused }} />
+        ) : (
+          <div className="sub">
+            <h1>{tabs[page][0]}</h1>
+            <button onClick={() => go(0)}>
+              <i />
+              {b.inning % 2 ? "IND" : "AUS"} {b.runs}/{b.wickets}{" "}
+              <small>({b.overs})</small>
+            </button>
           </div>
-          <div className="strip">
-            <div>
-              Run rate <b>{b.rate}</b>
-            </div>
-            <div>
-              This over{" "}
-              {current
-                .filter((x) => x.over === b.over)
-                .reverse()
-                .map(chip)}
-            </div>
-          </div>
-        </section>
-        <div className="grid">
-          <article>
-            <nav>
-              {["Predict", "Ranks", "Chat", "Ask AI"].map((x) => (
-                <button
-                  key={x}
-                  aria-pressed={tab === x}
-                  onClick={() => {
-                    T(x);
-                    N("");
-                  }}
-                >
-                  {x}
+        )}
+        <div className={"layout page" + page}>
+          {page === 0 && (
+            <>
+              <div className="stack">
+                <Batting b={b} stats={figures} go={go} />
+                <Feed balls={balls} />
+              </div>
+              <aside className="stack">
+                <Prediction {...prediction} short />
+                <Ranks leaders={leaders.slice(0, 5)} auth={auth} />
+                <button className="link" onClick={() => go(4)}>
+                  <Sparkles />
+                  Ask the match
+                  <ArrowRight />
                 </button>
-              ))}
-            </nav>
-            <div className="inner">
-              {tab === "Predict" &&
-                (over > 20 ? (
-                  <p>Predictions reopen next innings.</p>
-                ) : (
-                  <>
-                    <div className="label">OVER {over}　 /　 NEXT UP</div>
-                    <h2>How many runs?</h2>
-                    <div className="choices">
-                      {meta.buckets.map((bucket) => (
-                        <button
-                          key={bucket}
-                          disabled={!online || busy || locked}
-                          aria-pressed={locked && pick.bucket === bucket}
-                          onClick={() =>
-                            auth
-                              ? run(async () =>
-                                  P(
-                                    await post("matches/demo/predictions", {
-                                      innings: inning,
-                                      over,
-                                      bucket,
-                                    }),
-                                  ),
-                                )
-                              : F("login")
-                          }
-                        >
-                          {bucket}
-                        </button>
-                      ))}
+              </aside>
+            </>
+          )}
+          {page === 1 && (
+            <>
+              <div className="stack">
+                <Batting full b={b} stats={figures} />
+                <Chart totals={figures.totals} />
+              </div>
+              <div className="stack">
+                <article>
+                  <h2>
+                    <Activity />
+                    Innings stats
+                  </h2>
+                  {[
+                    ["Runs", b.runs],
+                    ["Wickets", b.wickets],
+                    [
+                      "Extras",
+                      balls.filter((x) => ["Wd", "Nb"].includes(x.event))
+                        .length,
+                    ],
+                    ["Fours", balls.filter((x) => x.event === 4).length],
+                    ["Sixes", balls.filter((x) => x.event === 6).length],
+                    ["Run rate", b.rate],
+                  ].map(([n, v]) => (
+                    <div className="result" key={n}>
+                      {n}
+                      <b>{v}</b>
                     </div>
+                  ))}
+                </article>
+              </div>
+            </>
+          )}
+          {page === 2 && (
+            <>
+              <div className="stack">
+                <Prediction {...prediction} />
+                <article>
+                  <h2>
+                    <History />
+                    My predictions
+                  </h2>
+                  <p>
+                    {mine.picks.length
+                      ? "Your latest 20 picks. Results arrive when each over ends."
+                      : "Lock a pick to track your results here."}
+                  </p>
+                  <HistoryRows mine={mine} b={b} />
+                  {mine.picks
+                    .filter((x) => keyFor(x) === keyFor(targetFor(b)))
+                    .map((x) => (
+                      <div className="result" key="saved">
+                        Over {x.over} · {x.bucket} runs <em>Saved</em>
+                      </div>
+                    ))}
+                </article>
+              </div>
+              <Ranks leaders={leaders} auth={auth} />
+            </>
+          )}
+          {(page === 3 || page === 4) && (
+            <>
+              <article className="talk">
+                {page === 3 ? (
+                  <>
+                    <h2>
+                      <MessagesSquare />
+                      Match room
+                    </h2>
                     <p>
-                      {locked
-                        ? "Prediction saved • " + pick.bucket + " runs"
-                        : "10 points for an exact pick, 3 for one bucket away."}
+                      {demo
+                        ? "Preview messages stay on this device."
+                        : "Share a reaction with other fans."}
                     </p>
                   </>
-                ))}
-              {tab === "Ranks" && (
-                <>
-                  <h2>Leaderboard</h2>
-                  {!leaders.length && (
-                    <p>Results appear after the first predicted over.</p>
-                  )}
-                  {leaders.map((x, i) => (
-                    <p key={x.uid}>
-                      {i + 1}. {x.name} • {x.points} pts
+                ) : (
+                  <>
+                    <h2>
+                      <Sparkles />
+                      Ask the match
+                    </h2>
+                    <p>
+                      {demo || !ai
+                        ? "Basic mode • Pick a question about this innings."
+                        : "Answers use recorded deliveries from this innings."}
                     </p>
-                  ))}
-                </>
-              )}
-              {tab === "Chat" && (
-                <div className="messages">
-                  {!chat.length && <p>Start the conversation.</p>}
-                  {[...chat].reverse().map((x) => (
-                    <p key={x.id}>
-                      <b>{x.name}</b> {x.text}
-                    </p>
-                  ))}
-                </div>
-              )}
-              {tab === "Ask AI" && (
-                <>
-                  <h2>Ask the match</h2>
-                  <p>Try “Top scorer”, “Score”, “Rate”, “Wickets” or “Last”.</p>
-                  <p role="status">{answer}</p>
-                </>
-              )}
-              {["Chat", "Ask AI"].includes(tab) &&
-                (auth ? (
-                  <form onSubmit={submit}>
-                    <input
-                      aria-label={tab}
-                      name={tab === "Chat" ? "text" : "question"}
-                      maxLength="280"
-                      placeholder={
-                        tab === "Chat"
-                          ? "Share a reaction"
-                          : "Ask about this innings"
-                      }
-                      required
-                    />
-                    <button disabled={busy}>Send</button>
+                    <div className="filters">
+                      {["Top scorer", "Score", "Wickets", "Rate", "Last"].map(
+                        (q) => (
+                          <button
+                            key={q}
+                            onClick={() => ask(q)}
+                            aria-pressed={q === question}
+                          >
+                            {q}
+                          </button>
+                        ),
+                      )}
+                    </div>
+                    {answer && (
+                      <div className="reply" role="status">
+                        <p>{answer.question}</p>
+                        <strong>{answer.answer}</strong>
+                        <p>Through delivery #{answer.seq}</p>
+                      </div>
+                    )}
+                  </>
+                )}
+                {auth ? (
+                  <form className="composer" onSubmit={submit}>
+                    {page === 3 ? (
+                      <input
+                        key="chat"
+                        name="text"
+                        aria-label="Chat"
+                        placeholder="Message the room"
+                        maxLength="280"
+                        required
+                      />
+                    ) : (
+                      <input
+                        key="ask"
+                        name="question"
+                        aria-label="Ask AI"
+                        value={question}
+                        onChange={(e) => ask(e.target.value)}
+                        maxLength="300"
+                        placeholder="Ask about the match"
+                        required
+                      />
+                    )}
+                    <button
+                      className="primary"
+                      aria-label="Send"
+                      disabled={busy || !online}
+                    >
+                      <Send />
+                    </button>
                   </form>
                 ) : (
-                  <button onClick={() => F("login")}>
+                  <button className="primary" onClick={() => open("login")}>
                     Sign in to participate
                   </button>
-                ))}
-              {!mode && <p role="status">{notice}</p>}
-              <footer>
-                {meta.ai ? "AI configured" : "Basic mode • AI provider offline"}
-              </footer>
-            </div>
-          </article>
-          <article className="feed">
-            <div className="line">
-              <h2>Ball by ball</h2>
-              <small>NEWEST FIRST</small>
-            </div>
-            {current.slice(0, 12).map((x) => (
-              <div className="row" key={x.seq}>
-                <em>{x.overs}</em>
-                {chip(x)}
-                <div>
-                  <b>{x.batter}</b>
-                  <div>
-                    {x.commentary ||
-                      {
-                        W: "Wicket!",
-                        Wd: "Wide • one extra",
-                        Nb: "No ball • one extra",
-                        0: "Dot ball",
-                        1: "Single",
-                        4: "Four!",
-                        6: "Six!",
-                      }[x.event] ||
-                      x.event + " runs"}
+                )}
+                {page === 3 && (
+                  <div className="messages">
+                    {!chat.length && <p>Be the first to say hello.</p>}
+                    {[...chat].reverse().map((x) => (
+                      <div className="message" key={x.id}>
+                        <b>{x.name}</b> {x.text}
+                      </div>
+                    ))}
                   </div>
+                )}
+              </article>
+              <article>
+                <h2>
+                  <Radio />
+                  Latest delivery
+                </h2>
+                <div className="row">
+                  <Chip x={b} />
+                  <b>
+                    {bowlerFor(b)} to {b.batter}
+                  </b>
                 </div>
-              </div>
-            ))}
-          </article>
+                <button className="more" onClick={() => go(0)}>
+                  Back to match <ArrowRight />
+                </button>
+              </article>
+            </>
+          )}
         </div>
+        <footer>
+          CricPulse · T20 simulator{" "}
+          {demo ? "· Offline preview" : ai ? "· AI configured" : "· Basic mode"}
+        </footer>
       </main>
+      {notice && (
+        <div role="status" className="toast">
+          {notice}
+        </div>
+      )}
       {mode && (
         <dialog
           ref={(d) => {
             if (d && !d.open) d.showModal();
           }}
-          onCancel={() => F("")}
+          onCancel={() => open("")}
         >
-          <div className="line">
-            <h2>{mode === "login" ? "Sign in" : "Create account"}</h2>
-            <button onClick={() => F("")} aria-label="Close">
-              ×
+          <div className="heading">
+            <h2>
+              {mode === "login"
+                ? "Sign in"
+                : mode === "signup"
+                  ? "Create account"
+                  : "Install CricPulse"}
+            </h2>
+            <button aria-label="Close" onClick={() => open("")}>
+              <X />
             </button>
           </div>
-          <form onSubmit={submit}>
-            {mode === "signup" && (
-              <label>
-                Name
-                <input name="name" maxLength="32" required />
-              </label>
-            )}
-            <label>
-              Email
-              <input type="email" name="email" required />
-            </label>
-            <label>
-              Password
-              <input type="password" name="password" minLength="8" required />
-            </label>
-            <p role="alert">{notice}</p>
-            <button disabled={busy}>Continue</button>
-          </form>
-          <button
-            onClick={() => {
-              F(mode === "login" ? "signup" : "login");
-              N("");
-            }}
-          >
-            {mode === "login" ? "Create account" : "Back to sign in"}
-          </button>
+          {mode === "install" ? (
+            <>
+              <p>
+                Open the HTTPS app in Chrome on Android and select Install app
+                or Add to Home screen in the menu.
+              </p>
+              <p>On iPhone use Safari → Share → Add to Home Screen.</p>
+            </>
+          ) : (
+            <>
+              <form onSubmit={submit}>
+                {mode === "signup" && (
+                  <label>
+                    Name
+                    <input name="name" maxLength="32" required />
+                  </label>
+                )}
+                <label>
+                  Email
+                  <input name="email" type="email" required />
+                </label>
+                <label>
+                  Password
+                  <input
+                    name="password"
+                    minLength="8"
+                    required
+                    type="password"
+                  />
+                </label>
+                <p role="alert">{error}</p>
+                <button className="primary wide" disabled={busy}>
+                  Continue
+                </button>
+              </form>
+              <button
+                className="more center"
+                onClick={() => open(mode === "login" ? "signup" : "login")}
+              >
+                {mode === "login" ? "Create account" : "Back to sign in"}
+              </button>
+            </>
+          )}
         </dialog>
       )}
     </>

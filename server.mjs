@@ -7,7 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { randomBytes, scrypt, createHash } from "node:crypto";
 import { promisify } from "node:util";
 import { WebSocketServer } from "ws";
-import { bowl, buckets, points } from "./engine.mjs";
+import { bowl, buckets, points, targetFor } from "./engine.mjs";
 const env = process.env,
   db = new DatabaseSync(env.DB || "pulse.db");
 db.exec(`PRAGMA journal_mode=WAL;
@@ -15,6 +15,10 @@ CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,email TEXT UNIQUE,name T
 CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,uid INTEGER,expires INTEGER);
 CREATE TABLE IF NOT EXISTS picks(uid INTEGER,inning INTEGER,overNo INTEGER,bucket TEXT,score INTEGER,PRIMARY KEY(uid,inning,overNo));
 CREATE TABLE IF NOT EXISTS chat(id INTEGER PRIMARY KEY,uid INTEGER,name TEXT,text TEXT,time INTEGER);`);
+const columns = db.prepare("PRAGMA table_info(picks)").all();
+for (const col of ["actual", "voided"])
+  if (!columns.some((c) => c.name === col))
+    db.exec("ALTER TABLE picks ADD COLUMN " + col + " INTEGER");
 const sql = (q) => db.prepare(q),
   hash = (s) => createHash("sha256").update(s).digest("hex"),
   random = () => randomBytes(32).toString("hex");
@@ -32,6 +36,15 @@ function broadcast(x) {
 }
 const log = history(db);
 let last = log.latest();
+let deliveries = [];
+for (let n = last?.seq || 0; n > 0;) {
+  const rows = log
+    .page(Math.max(0, n - 100), Math.min(n, 100))
+    .filter((b) => b.inning === last.inning);
+  deliveries = rows.concat(deliveries);
+  if (rows.length < 100) break;
+  n -= 100;
+}
 hub.on("connection", (c, r) => {
   c.on("error", () => c.terminate());
   const q = new URL(r.url, "http://local").searchParams,
@@ -101,25 +114,33 @@ function tick() {
         "SELECT * FROM picks WHERE inning=? AND overNo=?",
       ).all(b.inning, b.over))
         sql(
-          "UPDATE picks SET score=? WHERE uid=? AND inning=? AND overNo=?",
-        ).run(points(p.bucket, b.overRuns), p.uid, b.inning, b.over);
+          "UPDATE picks SET score=?,actual=? WHERE uid=? AND inning=? AND overNo=?",
+        ).run(
+          points(p.bucket, b.overRuns),
+          b.overRuns,
+          p.uid,
+          b.inning,
+          b.over,
+        );
     // A next-over pick is void if the batting side was all out first.
     if (b.end)
       sql(
-        "DELETE FROM picks WHERE inning=? AND overNo>? AND score IS NULL",
+        "UPDATE picks SET voided=1 WHERE inning=? AND overNo>? AND score IS NULL",
       ).run(b.inning, b.over);
     db.exec("COMMIT");
   } catch (e) {
     db.exec("ROLLBACK");
     throw e;
   }
+  if (last?.inning !== b.inning) deliveries = [];
+  deliveries.push(b);
   last = b;
   broadcast(b);
   if (b.complete || b.end)
     broadcast({ type: "leaderboard", leaders: leaders() });
   comment(b.event).then((commentary) => {
     if (!commentary) return;
-    if (last.seq === b.seq) last.commentary = commentary;
+    b.commentary = commentary;
     log.annotate(b.seq, commentary);
     broadcast({ type: "commentary", seq: b.seq, commentary });
   });
@@ -198,6 +219,7 @@ app.get("/api/matches", (r, s) =>
     matches: [{ id: "demo", ball: last }],
     buckets,
     ai: enabled,
+    deliveries,
     chat: sql("SELECT * FROM chat ORDER BY id DESC LIMIT 30").all().reverse(),
     recent: log.page(Math.max(0, last.seq - 30), 30).reverse(),
     leaders: leaders(),
@@ -241,23 +263,28 @@ app.post("/api/auth/logout", (r, s) => {
 app.post(root + "simulate", (r, s) =>
   r.user.role === "admin" ? s.json(tick()) : fail(s, 403, "Admin only"),
 );
+app.get(root + "predictions/me", (r, s) => {
+  const picks = sql(
+    "SELECT inning AS innings,overNo AS over,bucket,actual,score,voided FROM picks WHERE uid=? ORDER BY inning DESC,overNo DESC LIMIT 20",
+  ).all(r.user.id);
+  const { total } = sql(
+    "SELECT coalesce(sum(score),0) total FROM picks WHERE uid=?",
+  ).get(r.user.id);
+  s.set("Cache-Control", "no-store").json({ picks, total });
+});
 app.post(root + "predictions", (r, s) => {
   const { over, bucket, innings: inning } = r.body || {};
-  const target = last.end ? 1 : last.over + 1,
-    round = last.inning + Number(last.end);
-  if (over !== target || target > 20 || inning !== round)
+  const next = targetFor(last);
+  if (!next || over !== next.over || inning !== next.innings)
     return fail(s, 409, "Prediction closed");
   if (!buckets.includes(bucket)) return fail(s, 400, "Choose a valid bucket");
   if (
-    !sql("INSERT OR IGNORE INTO picks VALUES(?,?,?,?,NULL)").run(
-      r.user.id,
-      round,
-      target,
-      bucket,
-    ).changes
+    !sql(
+      "INSERT OR IGNORE INTO picks(uid,inning,overNo,bucket,score) VALUES(?,?,?,?,NULL)",
+    ).run(r.user.id, inning, over, bucket).changes
   )
     return fail(s, 409, "Already predicted");
-  s.json({ over, bucket, innings: round });
+  s.json({ over, bucket, innings: inning });
 });
 app.post(root + "chat", async (r, s) => {
   const { id, name } = r.user,
