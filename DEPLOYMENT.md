@@ -1,40 +1,20 @@
-# Deploy the personal demo on alwaysdata
+# CricPulse deployment
 
-Use the Free plan only for an eligible non-commercial demo. If the portal requests payment, stop. The free single web process can restart during maintenance. Monitor disk and availability through January 31. One URL serves the page, HTTP API and WebSocket.
+## Deplexo Free
 
-## First install
-1. Choose Node.js 24 in Environment → Node.js. Use the SSH account and host displayed under Remote access → SSH/SFTP. Do not share keys or passwords.
-2. Run these commands from your hosting account home directory on a fresh account. Keep the project and SQLite data outside any directory served as static files.
+1. Sign in at [the dashboard](https://dashboard.deplexo.com/login). Stay on Free. Stop if asked to subscribe or add payment details.
+2. Choose Deploy and select only Dhaval0352/cricpulse on main. Alternatively upload the main branch source ZIP without giving the host repository access.
+3. Check the app name, Free tier, Web type, Dockerfile build, port 3000 and persistent mount /data. The repository root contains deplexo.yaml. The Docker image starts a single process and sets DB=/data/pulse.db.
+4. For an initial basic-mode test, omit secrets. Open the HTTPS URL and /api/health. Confirm that live deliveries appear. Register a disposable fan, restart the app, then check that login and the sequence survive. Verify SQLite write permission on /data before relying on it. Do not move the database to /tmp.
+5. Set AI_KEY in private runtime settings for a dedicated unbilled Gemini project. Docker supplies the Gemini endpoint and model defaults. Keep keys out of Git, frontend files, build arguments, logs and screenshots. Before enabling public chat, test moderation with a disposable account. For admin access use ADMIN_EMAIL and a unique ADMIN_PASSWORD of at least 12 characters for a previously unused email. Check that the credentials never appear in public responses.
+6. Redeploy and inspect actual AI usage, fresh commentary, a harmless chat message and a match question. The configured flag alone does not establish connectivity.
 
-    ```sh
-    cd "$HOME" &&
-    umask 077 &&
-    mkdir -p cricpulse-data &&
-    git clone https://github.com/Dhaval0352/cricpulse.git cricpulse &&
-    cd cricpulse &&
-    export NODEJS_VERSION=24 &&
-    node -v &&
-    npm ci --no-audit --no-fund &&
-    npm run build
-    ```
+## Release checks
 
-3. In Web → Sites configure the unused default account address as a Node.js site. Never overwrite an existing unrelated site. Use the project folder as working directory and **node server.mjs** as command. Select Node.js 24. Keep IP and PORT supplied by the host. Set idle time to 0 under Advanced if offered. Enable HTTPS.
-4. Put the following variables in the private site environment. Replace ACCOUNT with the actual account name. Use a unique admin password of at least 12 characters. For basic mode omit all AI settings. For Gemini use an unbilled project and paste the real key only into private hosting settings. Do not put it in GitHub or share screenshots of secrets.
+From a separate checkout after npm ci, run **node smoke.mjs https://YOUR-APP-HOST** against your own app. Check HTTPS and inbound WebSocket upgrades. To verify the challenge target where allowed, append **50** as the final argument. Keep client and server clocks synchronized. Record the actual results and test in an incognito window.
 
-    ```text
-    DB=/home/ACCOUNT/cricpulse-data/pulse.db
-    ADMIN_EMAIL=your-admin-email
-    ADMIN_PASSWORD=your-private-password
-    AI_MODEL=gemini-3.1-flash-lite
-    AI_URL=https://generativelanguage.googleapis.com/v1beta/openai/chat/completions
-    AI_KEY=your-private-key
-    ```
+Monitor RAM, storage, uptime and transfer through January 31. No free-host uptime guarantee is assumed. Keep independent backups using SQLite online backup, or stop the process before file-level backups. Restore a compatible build and database together. Builds predating the compact history format cannot read newer records.
 
-5. Save, visit the HTTPS URL to start the process, then open /api/health. If the provider confirms a single trusted proxy overwrites or appends the real client IP, set PROXY_HOPS=1 to isolate IP throttling. Leave unset when directly accessible.
-6. From a separate computer in a local checkout with dependencies installed run **node smoke.mjs https://ACCOUNT.alwaysdata.net** then repeat with **50** as the last argument on your own host. Time differences depend on client and server clock sync. Verify real AI independently. Test a harmless chat, ask “How many wickets have fallen?”, inspect a commentary line and check provider usage. An AI configured flag alone proves no requests succeeded.
-7. Verify picks and sessions survive a controlled restart. A backup should include the entire SQLite database. Stop the site before file-level backups or use SQLite online backup. Deploy updates via git pull --ff-only, npm ci and npm run build in a new release directory, then switch the working directory. Keep the previous release for rollback. Back up before storage upgrades. Older builds cannot read compact history.
-
-## References
-- [Account limits](https://help.alwaysdata.com/en/docs/admin-billing/billing/public-cloud-prices/)
-- [Node.js setup](https://help.alwaysdata.com/en/docs/web-hosting/languages/nodejs/configuration/)
-- [Idle time and restart behavior](https://help.alwaysdata.com/en/docs/web-hosting/sites/misc/)
+- [Deployment settings](https://docs.deplexo.com/getting-started/quickstart/)
+- [Persistent storage](https://docs.deplexo.com/operations/storage/)
+- [Plan limits](https://deplexo.com/plans)
