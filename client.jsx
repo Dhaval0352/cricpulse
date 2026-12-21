@@ -583,7 +583,17 @@ function HistoryRows({ mine, b, short, includeNext }) {
       </div>
     ));
 }
-function Prediction({ b, mine, auth, submit, busy, online, go, short }) {
+function Prediction({
+  controls,
+  b,
+  mine,
+  auth,
+  submit,
+  busy,
+  online,
+  go,
+  short,
+}) {
   const [choice, choose] = useState(null);
   const target = targetFor(b),
     key = keyFor(target);
@@ -663,6 +673,7 @@ function Prediction({ b, mine, auth, submit, busy, online, go, short }) {
       ) : (
         <p>Final over in progress. Picks reopen at the innings break.</p>
       )}
+      {controls}
       {short && <HistoryRows mine={mine} b={b} short />}
       {short && mine.picks.length > 0 && (
         <button className="more center" onClick={() => go(2)}>
@@ -1044,23 +1055,27 @@ function App() {
   if (mode === "login" || mode === "signup")
     return <Login {...{ mode, open, submit, busy, error, demo }} />;
   const figures = stats(balls);
-  const controls = (
-    <>
-      {" "}
-      {demo ? (
-        <>
-          <button className="step" onClick={() => advance(1)}>
-            Next ball
-          </button>
-          <button className="action" onClick={() => pause(!paused)}>
-            {paused ? <Play /> : <Pause />}
-            {paused ? "Resume" : "Pause"}
-          </button>
-        </>
-      ) : null}
-    </>
+  const controls = demo && (
+    <div className="demoControls" role="group" aria-label="Simulator controls">
+      <button onClick={() => advance(1)}>
+        Next ball <ArrowRight />
+      </button>
+      <button onClick={() => pause(!paused)}>
+        {paused ? <Play /> : <Pause />}
+        {paused ? "Resume" : "Pause"}
+      </button>
+    </div>
   );
-  const prediction = { b, mine, auth, submit: predict, busy, online, go };
+  const prediction = {
+    controls,
+    b,
+    mine,
+    auth,
+    submit: predict,
+    busy,
+    online,
+    go,
+  };
   return (
     <>
       <header>
@@ -1082,7 +1097,6 @@ function App() {
             ))}
           </nav>
           <div className="actions">
-            <div className="desktopControls">{controls}</div>
             {!demo && (
               <>
                 <button
@@ -1178,7 +1192,6 @@ function App() {
               </button>
             </>
           )}
-          {demo && <div className="demoControls">{controls}</div>}
         </dialog>
         <PulseBar
           {...{ b, go, page }}

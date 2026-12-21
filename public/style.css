@@ -1286,15 +1286,6 @@ header > .container {
 .menuTrigger {
   display: none;
 }
-.desktopControls,
-.demoControls {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.desktopControls:empty {
-  display: none;
-}
 .drawer {
   position: fixed;
   inset: 0 0 0 auto;
@@ -1354,21 +1345,31 @@ header > .container {
   margin-top: 10px;
 }
 .demoControls {
-  margin-top: 20px;
-  justify-content: space-around;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.demoControls button {
+  border: 1px solid #39404c;
+  background: #20242d;
+  border-radius: 10px;
+  font-size: 13px;
+  min-height: 44px;
+}
+.demoControls svg {
+  color: var(--accent);
+  width: 16px;
 }
 @media (max-width: 900px) {
   .menuTrigger {
     display: flex;
   }
-  .desktopControls {
-    display: none;
-  }
+
   .ticker button:last-child {
     margin-left: auto;
-  }
-  .drawer .step {
-    font-size: 14px;
   }
 }
 @media (min-width: 901px) and (max-width: 1070px) {
