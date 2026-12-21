@@ -3,6 +3,7 @@ import { extraAnswer } from "./engine.mjs";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  Users,
   Radio,
   ChartNoAxesColumn,
   Target,
@@ -174,6 +175,107 @@ function stats(balls) {
 function Chip({ x }) {
   return <span className={"chip v" + x.event}>{x.event}</span>;
 }
+function PulseBar({ b, go, page, status }) {
+  const target = targetFor(b);
+  return (
+    <div className="ticker">
+      <div className="container">
+        <button onClick={() => go(0)}>
+          <em>
+            <Activity />
+            {status}
+          </em>
+          {b.inning % 2 ? "IND" : "AUS"} {b.runs}/{b.wickets}{" "}
+          <small>({b.overs})</small>
+        </button>
+        <button className="detail" onClick={() => go(1)}>
+          <small>Last ball</small>
+          <Chip x={b} />
+          {bowlerFor(b)} to {b.batter}
+        </button>
+        <button className="detail" onClick={() => go(2)}>
+          <Target />
+          {target ? "Predict over " + target.over : "View picks"}
+          <ChevronRight />
+        </button>
+        <button
+          aria-current={page === 7 ? "page" : undefined}
+          onClick={() => go(7)}
+        >
+          <Users /> Squads
+        </button>
+      </div>
+    </div>
+  );
+}
+function Squads({ b, figures, go }) {
+  const [query, set] = useState("");
+  return (
+    <section>
+      <div className="heading rosterHead">
+        <h1>Match squads</h1>
+        <input
+          type="search"
+          aria-label="Search players"
+          placeholder="Search players"
+          value={query}
+          onChange={(e) => set(e.target.value)}
+        />
+      </div>
+      <div className="rosters">
+        {["India", "Australia"].map((team, i) => {
+          const batting = b.inning % 2 === 1 - i,
+            players = squad(i + 1);
+          const found = players.filter((n) =>
+            n.toLowerCase().includes(query.trim().toLowerCase()),
+          );
+          return (
+            <article key={team}>
+              <div className="heading">
+                <h2 className="teams">
+                  <i className={i ? "aus" : "india"} />
+                  {team}
+                </h2>
+                <small>{batting ? "Batting" : "Bowling"}</small>
+              </div>
+              {!found.length && <p>No matching players</p>}
+              {found.map((n) => {
+                const x = figures.bats[n];
+                return (
+                  <div className="playerLine" key={n}>
+                    <small>
+                      {String(players.indexOf(n) + 1).padStart(2, "0")}
+                    </small>
+                    <b>{n}</b>
+                    {batting && !b.end && players[b.a] === n && (
+                      <em>On strike</em>
+                    )}
+                    {!batting && !b.end && bowlerFor(b) === n && (
+                      <em>Bowling</em>
+                    )}
+                    {batting && (
+                      <small>
+                        {x
+                          ? x.r + " (" + x.n + ")" + (x.out ? " · out" : "")
+                          : b.end
+                            ? "Did not bat"
+                            : "Yet to bat"}
+                      </small>
+                    )}
+                  </div>
+                );
+              })}
+            </article>
+          );
+        })}
+      </div>
+      <button className="more" onClick={() => go(1)}>
+        Full scorecard <ArrowRight />
+      </button>
+    </section>
+  );
+}
+
 function Hero({ b, balls, online, paused }) {
   const india = b.inning % 2,
     items = balls.filter((x) => x.over === b.over);
@@ -981,9 +1083,17 @@ function App() {
             )}
           </div>
         </div>
+        <PulseBar
+          {...{ b, go, page }}
+          status={
+            !online ? "Offline" : paused ? "Paused" : demo ? "Demo" : "Live"
+          }
+        />
       </header>
       <main>
-        {page >= 5 && auth ? (
+        {page === 7 ? (
+          <Squads {...{ b, figures, go }} />
+        ) : page >= 5 && auth ? (
           <Account
             {...{
               user: auth.user,
@@ -1011,11 +1121,6 @@ function App() {
         ) : (
           <div className="sub">
             <h1>{tabs[page][0]}</h1>
-            <button onClick={() => go(0)}>
-              <i />
-              {b.inning % 2 ? "IND" : "AUS"} {b.runs}/{b.wickets}{" "}
-              <small>({b.overs})</small>
-            </button>
           </div>
         )}
         <div className={"layout page" + page}>

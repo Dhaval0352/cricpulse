@@ -1187,3 +1187,133 @@ select {
     font-size: 20px;
   }
 }
+header > .container {
+  height: 66px;
+}
+.ticker {
+  background: #1a1e26;
+  border-top: 1px solid var(--line);
+}
+.ticker .container {
+  height: 44px;
+  justify-content: flex-start;
+  gap: 0;
+}
+.ticker button {
+  font-size: 13px;
+  white-space: nowrap;
+  gap: 10px;
+}
+.ticker button + button:before {
+  content: "";
+  height: 16px;
+  width: 1px;
+  background: #393f4c;
+  margin: 0 12px 0 22px;
+}
+.ticker button:last-child {
+  margin-left: auto;
+}
+.ticker button:last-child:before {
+  display: none;
+}
+.ticker em {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-size: 11px;
+  margin-right: 6px;
+}
+.ticker svg {
+  width: 16px;
+  color: var(--accent);
+}
+.ticker button[aria-current] {
+  color: var(--accent);
+}
+.ticker .chip {
+  width: 24px;
+  height: 24px;
+  font-size: 12px;
+}
+.rosters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin: 18px 0;
+}
+.rosters .teams {
+  margin: 0;
+  font-size: 20px;
+}
+.rosterHead input {
+  max-width: 300px;
+}
+.playerLine {
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+}
+.playerLine small:last-child {
+  margin-left: auto;
+}
+.playerLine em {
+  font-size: 12px;
+}
+@media (min-width: 901px) {
+  nav {
+    gap: clamp(14px, 2vw, 29px);
+  }
+  nav button {
+    gap: 6px;
+  }
+  nav svg {
+    width: 16px;
+  }
+}
+@media (max-width: 1050px) and (min-width: 901px) {
+  nav svg {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  header > .container {
+    height: 58px;
+  }
+  .ticker .detail {
+    display: none;
+  }
+  .ticker .container {
+    height: 40px;
+  }
+  .ticker button {
+    font-size: 12px;
+    gap: 6px;
+  }
+  nav button[aria-current] {
+    background: linear-gradient(#ff824d1a, transparent);
+    border-radius: 10px 10px 0 0;
+  }
+  nav button[aria-current]:after {
+    inset-inline: 32%;
+  }
+  nav {
+    box-shadow: 0 -8px 25px #0003;
+  }
+}
+@media (max-width: 650px) {
+  .rosters {
+    grid-template-columns: 1fr;
+  }
+  .rosterHead {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .rosterHead input {
+    max-width: none;
+  }
+}

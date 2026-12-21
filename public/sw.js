@@ -1,4 +1,4 @@
-const version = "pulse-shell-3";
+const version = "pulse-shell-4";
 const urls = [
   "/",
   "/style.css",
