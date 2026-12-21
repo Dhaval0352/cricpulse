@@ -783,12 +783,24 @@ function App() {
         open("");
         return;
       }
+    });
+  }
+  function sendMessage(container) {
+    if (busy || !online) return;
+    const field = container.querySelector("input");
+    const value = field.value.trim();
+    if (!value) {
+      N(page === 3 ? "Enter a message" : "Enter a question");
+      field.focus();
+      return;
+    }
+    const data = { [field.name]: value };
+    run(async () => {
       if (page === 3) {
-        if (!data.text.trim()) throw Error("Enter a message");
         if (demo)
           C((a) => [...a, { id: Date.now(), name: "You", text: data.text }]);
         else await request(root + "chat", data);
-        f.reset();
+        if (field.value.trim() === value) field.value = "";
       } else {
         let top = Math.max(...Object.values(b.bat));
         const response = demo
@@ -1052,7 +1064,21 @@ function App() {
                   </>
                 )}
                 {auth ? (
-                  <form className="composer" onSubmit={submit}>
+                  <div
+                    className="composer"
+                    role="group"
+                    aria-label={page === 3 ? "New message" : "Match question"}
+                    onKeyDown={(e) => {
+                      if (
+                        e.key === "Enter" &&
+                        e.target.tagName === "INPUT" &&
+                        !e.nativeEvent.isComposing
+                      ) {
+                        e.preventDefault();
+                        if (!e.repeat) sendMessage(e.currentTarget);
+                      }
+                    }}
+                  >
                     {page === 3 ? (
                       <input
                         key="chat"
@@ -1076,12 +1102,16 @@ function App() {
                     )}
                     <button
                       className="primary"
+                      type="button"
                       aria-label="Send"
+                      onClick={(e) =>
+                        sendMessage(e.currentTarget.parentElement)
+                      }
                       disabled={busy || !online}
                     >
                       <Send />
                     </button>
-                  </form>
+                  </div>
                 ) : (
                   <button className="primary" onClick={() => open("login")}>
                     Sign in to participate
