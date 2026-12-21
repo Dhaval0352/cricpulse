@@ -1,3 +1,5 @@
+import { Account, Login } from "./account.jsx";
+import { extraAnswer } from "./engine.mjs";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -430,9 +432,9 @@ function Feed({ balls }) {
     </article>
   );
 }
-function HistoryRows({ mine, b, short }) {
+function HistoryRows({ mine, b, short, includeNext }) {
   return mine.picks
-    .filter((p) => keyFor(p) !== keyFor(targetFor(b)))
+    .filter((p) => includeNext || keyFor(p) !== keyFor(targetFor(b)))
     .slice(0, short ? 2 : 20)
     .map((p) => (
       <div className="result" key={keyFor(p)}>
@@ -576,7 +578,7 @@ function App() {
     [chat, C] = useState([]),
     [leaders, L] = useState([]),
     [ai, M] = useState(false),
-    [auth, A] = useState(demo ? { user: { id: 0, name: "Guest" } } : null),
+    [auth, A] = useState(null),
     [mode, F] = useState(""),
     [notice, N] = useState(""),
     [answer, Q] = useState(""),
@@ -588,6 +590,25 @@ function App() {
     [sync, S] = useState(0);
   const latest = useRef(0);
   const b = balls.at(-1);
+  const guest = useRef({
+    id: 0,
+    name: "Demo Fan",
+    team: "Neutral",
+    email: "fan@example.test",
+    role: "fan",
+  });
+  const [ready, setReady] = useState(demo);
+  useEffect(() => {
+    if (!demo)
+      fetch("/api/auth/me", {
+        headers: { "X-Pulse": "app" },
+        cache: "no-store",
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then(A)
+        .catch(() => {})
+        .finally(() => setReady(true));
+  }, []);
   function go(i) {
     setPage(i);
     window.scrollTo(0, 0);
@@ -597,7 +618,7 @@ function App() {
       method: data ? "POST" : "GET",
       headers: {
         "Content-Type": "application/json",
-        Authorization: "Bearer " + (auth?.token || ""),
+        "X-Pulse": "app",
       },
       body: JSON.stringify(data),
       cache: "no-store",
@@ -693,7 +714,7 @@ function App() {
           if (p.over !== x.over) return p;
           const score = points(p.bucket, x.overRuns);
           total += score;
-          L([{ uid: 0, name: "Guest", points: total }]);
+          L([{ uid: 0, name: guest.current.name, points: total }]);
           return { ...p, score, actual: x.overRuns };
         });
         P({ total, picks });
@@ -748,6 +769,7 @@ function App() {
   function open(mode) {
     E("");
     F(mode);
+    window.scrollTo(0, 0);
   }
   function predict(target, bucket) {
     if (!auth) {
@@ -773,16 +795,48 @@ function App() {
       }
     });
   }
-  function submit(e) {
+  function submit(e, form) {
     e.preventDefault();
-    const f = e.currentTarget,
-      data = Object.fromEntries(new FormData(f));
+    const f = form || e.currentTarget;
+    if (!f.reportValidity()) return;
+    const data = Object.fromEntries(new FormData(f));
     run(async () => {
-      if (mode) {
-        A(await request("auth/" + mode, data));
-        open("");
-        return;
+      if (demo) {
+        if (mode === "signup" && data.name?.trim())
+          guest.current.name = data.name.trim();
+        A({ user: { ...guest.current } });
+      } else A(await request("auth/" + mode, data));
+      open("");
+      if (page === 0) go(5);
+    });
+  }
+  function save(e, form) {
+    e.preventDefault();
+    const f = form || e.currentTarget;
+    if (!f.reportValidity()) return;
+    const data = Object.fromEntries(new FormData(f));
+    run(async () => {
+      if (!data.name.trim()) throw Error("Enter a name");
+      if (demo) {
+        guest.current = { ...guest.current, ...data, name: data.name.trim() };
+        A({ user: guest.current });
+        L((a) => a.map((x) => ({ ...x, name: guest.current.name })));
+      } else A(await request("profile", data));
+      N("Profile saved");
+      go(5);
+    });
+  }
+  function logout() {
+    run(async () => {
+      if (!demo) await request("auth/logout", {});
+      A(null);
+      P(empty);
+      Q("");
+      if (demo) {
+        L([]);
+        C([]);
       }
+      go(0);
     });
   }
   function sendMessage(container) {
@@ -806,6 +860,7 @@ function App() {
         const response = demo
           ? {
               answer:
+                extraAnswer(question, balls) ||
                 new Map([
                   [
                     "score",
@@ -854,6 +909,8 @@ function App() {
       </main>
     );
   }
+  if (mode === "login" || mode === "signup")
+    return <Login {...{ mode, open, submit, busy, error, demo }} />;
   const figures = stats(balls);
   const prediction = { b, mine, auth, submit: predict, busy, online, go };
   return (
@@ -902,30 +959,54 @@ function App() {
                 >
                   <Download />
                 </button>
-                <button
-                  className="action"
-                  disabled={busy}
-                  onClick={() =>
-                    auth
-                      ? run(async () => {
-                          await request("auth/logout", {});
-                          A(null);
-                          P(empty);
-                          Q("");
-                        })
-                      : open("login")
-                  }
-                >
-                  <UserRound />
-                  {auth ? "Sign out" : "Sign in"}
-                </button>
               </>
+            )}
+            {auth ? (
+              <button
+                aria-label="Dashboard"
+                title="Dashboard"
+                className="avatar"
+                onClick={() => go(5)}
+              >
+                {auth.user.name.slice(0, 2).toUpperCase()}
+              </button>
+            ) : (
+              <button
+                className="action"
+                disabled={!ready}
+                onClick={() => open("login")}
+              >
+                Sign in
+              </button>
             )}
           </div>
         </div>
       </header>
       <main>
-        {page === 0 ? (
+        {page >= 5 && auth ? (
+          <Account
+            {...{
+              user: auth.user,
+              mine,
+              leaders,
+              b,
+              go,
+              logout,
+              save,
+              busy,
+              profile: page === 6,
+              demo,
+            }}
+          >
+            <HistoryRows
+              mine={{ ...mine, picks: mine.picks.slice(0, 5) }}
+              b={b}
+              includeNext
+            />
+          </Account>
+        ) : page >= 5 ? (
+          <button onClick={() => open("login")}>Sign in</button>
+        ) : page === 0 ? (
           <Hero {...{ b, balls, online, paused }} />
         ) : (
           <div className="sub">
@@ -1156,7 +1237,7 @@ function App() {
           {notice}
         </div>
       )}
-      {mode && (
+      {mode === "install" && (
         <dialog
           ref={(d) => {
             if (d && !d.open) d.showModal();
@@ -1164,60 +1245,16 @@ function App() {
           onCancel={() => open("")}
         >
           <div className="heading">
-            <h2>
-              {mode === "login"
-                ? "Sign in"
-                : mode === "signup"
-                  ? "Create account"
-                  : "Install CricPulse"}
-            </h2>
+            <h2>Install CricPulse</h2>
             <button aria-label="Close" onClick={() => open("")}>
               <X />
             </button>
           </div>
-          {mode === "install" ? (
-            <>
-              <p>
-                Open the HTTPS app in Chrome on Android and select Install app
-                or Add to Home screen in the menu.
-              </p>
-              <p>On iPhone use Safari → Share → Add to Home Screen.</p>
-            </>
-          ) : (
-            <>
-              <form onSubmit={submit}>
-                {mode === "signup" && (
-                  <label>
-                    Name
-                    <input name="name" maxLength="32" required />
-                  </label>
-                )}
-                <label>
-                  Email
-                  <input name="email" type="email" required />
-                </label>
-                <label>
-                  Password
-                  <input
-                    name="password"
-                    minLength="8"
-                    required
-                    type="password"
-                  />
-                </label>
-                <p role="alert">{error}</p>
-                <button className="primary wide" disabled={busy}>
-                  Continue
-                </button>
-              </form>
-              <button
-                className="more center"
-                onClick={() => open(mode === "login" ? "signup" : "login")}
-              >
-                {mode === "login" ? "Create account" : "Back to sign in"}
-              </button>
-            </>
-          )}
+          <p>
+            In Android Chrome, open the menu and select Install app or Add to
+            Home screen.
+          </p>
+          <p>On iPhone use Safari → Share → Add to Home Screen.</p>
         </dialog>
       )}
     </>

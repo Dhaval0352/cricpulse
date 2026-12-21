@@ -203,3 +203,18 @@ test("personal pick history, distinguishes live and settled picks and stays priv
   assert.equal(settled.picks[0].actual, b.overRuns);
   assert.equal(settled.total, points(choice.bucket, b.overRuns));
 });
+
+test("Profile changes are scoped to the signed-in fan and logout revokes access", async (t) => {
+  const { req, fan } = await fixture(t);
+  const a = await fan("First"),
+    b = await fan("Second");
+  await req("profile", { team: "Unknown", name: "Fan" }, a, 400);
+  await req("profile", { name: " Dhaval ", team: "India", role: "admin" }, a);
+  const { user } = await req("auth/me", undefined, a);
+  assert.equal(user.name, "Dhaval");
+  assert.equal(user.team, "India");
+  assert.equal(user.role, "fan");
+  assert.equal((await req("auth/me", undefined, b)).user.name, "Second");
+  await req("auth/logout", {}, a);
+  await req("auth/me", undefined, a, 401);
+});

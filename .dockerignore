@@ -3,3 +3,4 @@
 !public/
 !client.jsx
 !*.mjs
+!account.jsx

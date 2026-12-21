@@ -90,3 +90,44 @@ export function targetFor(b) {
 export function bowlerFor(b) {
   return squad(b.inning + 1)[6 + ((b.over - 1) % 5)];
 }
+
+export function extraAnswer(q, balls) {
+  const clean = q
+    .trim()
+    .toLowerCase()
+    .replace(/[?.!]+$/, "");
+  const b = balls.at(-1);
+  if (
+    /^(what is |what's |show |tell me )?(the )?(current( score)?|live score|score now|score|score kya hai)$/.test(
+      clean,
+    )
+  )
+    return b.runs + "/" + b.wickets + " after " + b.overs + " overs";
+  if (/^(how many )?boundaries( have been hit)?$/.test(clean))
+    return balls.filter((x) => [4, 6].includes(x.event)).length + " boundaries";
+  if (/^(what is the )?projected( final)? score$/.test(clean))
+    return b.end
+      ? "Final score: " + b.runs
+      : b.legal
+        ? "Estimate at current rate: " +
+          Math.round((120 * b.runs) / b.legal) +
+          " runs"
+        : "No legal deliveries yet.";
+  if (
+    /^(how many runs were scored in the |runs in the )?last (3|three) overs$/.test(
+      clean,
+    )
+  ) {
+    const n = Math.floor(b.legal / 6);
+    if (n < 3) return "Fewer than three complete overs so far.";
+    return (
+      balls
+        .filter((x) => x.complete && x.over > n - 3)
+        .reduce((r, x) => r + x.overRuns, 0) +
+      " runs in completed overs " +
+      (n - 2) +
+      "–" +
+      n
+    );
+  }
+}

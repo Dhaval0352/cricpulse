@@ -968,3 +968,222 @@ footer {
 html {
   scroll-padding-bottom: 90px;
 }
+.avatar,
+.identity strong {
+  display: grid;
+  place-items: center;
+  background: #ff824d;
+  color: #151116;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  font-weight: 800;
+  flex: none;
+}
+.avatar:hover:not(:disabled) {
+  color: black;
+  background: #ffab87;
+}
+.login {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  max-width: 1040px;
+  margin: 6vh auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--panel);
+  min-height: 620px;
+}
+.poster,
+.accountHead {
+  background:
+    linear-gradient(0deg, #050a15f7, transparent 68%),
+    linear-gradient(90deg, #06183377, #0001),
+    url("/stadium.webp") 65% center/cover;
+  display: flex;
+  justify-content: space-between;
+  padding: 40px;
+}
+.poster {
+  flex-direction: column;
+  align-items: start;
+}
+.poster button {
+  padding: 0 14px;
+  background: #101927cc;
+  border-radius: 20px;
+  font-size: 13px;
+}
+.poster h1 {
+  font: italic 800 clamp(54px, 6vw, 76px)/0.98 Sport;
+  text-transform: uppercase;
+  margin: 14px 0;
+}
+.poster small,
+.identity small {
+  letter-spacing: 1.7px;
+  font-size: 11px;
+  font-weight: 750;
+  color: #fff;
+}
+.poster p {
+  font-size: 15px;
+  color: #dde4ef;
+  max-width: 340px;
+}
+.credentials {
+  align-self: center;
+  padding: 40px 12%;
+}
+.credentials h2 {
+  font-size: 30px;
+  letter-spacing: -1px;
+  margin-top: 26px;
+}
+.credentials p {
+  margin: 8px 0 22px;
+}
+.credentials label,
+article form label {
+  display: block;
+  font-size: 13px;
+  font-weight: 580;
+  margin: 18px 0;
+}
+.credentials input,
+article form label input,
+select {
+  margin-top: 7px;
+  font-weight: 450;
+}
+select {
+  width: 100%;
+  background: #0f1218;
+  color: white;
+  font: inherit;
+  padding: 13px;
+  border: 1px solid #3c4250;
+  border-radius: 9px;
+}
+.pwd {
+  position: relative;
+}
+.pwd input {
+  padding-right: 50px;
+}
+.pwd button {
+  position: absolute;
+  right: 10px;
+  bottom: 3px;
+  width: 34px;
+  color: #aeb9cd;
+}
+.switch {
+  margin-top: 16px;
+  text-align: center;
+  color: var(--muted);
+}
+.credentials [role="alert"] {
+  color: #ff967d;
+}
+.accountHead,
+.identity,
+.numbers {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.accountHead {
+  margin-bottom: 20px;
+  border-radius: 18px;
+  background-position: center 60%;
+  background-image:
+    linear-gradient(90deg, #101523f7, #10152342), url("/stadium.webp");
+}
+.identity {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.identity strong {
+  width: 68px;
+  height: 68px;
+  font-size: 24px;
+}
+.accountHead button {
+  flex: none;
+}
+.numbers {
+  margin-top: 24px;
+  justify-content: space-around;
+  gap: 6px;
+  text-align: center;
+}
+.numbers strong {
+  display: block;
+  font: italic 800 44px Sport;
+}
+@media (max-width: 760px) {
+  .login {
+    grid-template-columns: 1fr;
+    margin: 14px auto;
+    min-height: 0;
+  }
+  .poster {
+    height: 122px;
+    padding: 14px;
+    background-position: center 54%;
+  }
+  .poster div {
+    display: none;
+  }
+  .credentials {
+    padding: 22px;
+  }
+  .credentials h2 {
+    margin-top: 16px;
+    font-size: 25px;
+  }
+  .accountHead {
+    padding: 20px;
+    flex-wrap: wrap;
+  }
+  .identity strong {
+    width: 50px;
+    height: 50px;
+    font-size: 18px;
+  }
+  .identity h1 {
+    font-size: 22px;
+  }
+  .avatar {
+    min-height: 34px;
+    width: 34px;
+    height: 34px;
+    font-size: 12px;
+  }
+  .actions .step {
+    font-size: 11px;
+    padding: 0 3px;
+  }
+  .actions .step + .action svg {
+    display: none;
+  }
+  .actions .action {
+    font-size: 12px;
+    padding: 0 9px;
+  }
+}
+@media (max-width: 400px) {
+  .actions .step + .action {
+    font-size: 11px;
+    padding: 0 6px;
+  }
+  .logo i {
+    width: 24px;
+  }
+  .logo {
+    font-size: 20px;
+  }
+}

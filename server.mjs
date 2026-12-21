@@ -1,3 +1,4 @@
+import { extraAnswer } from "./engine.mjs";
 import { createServer } from "node:http";
 import { history } from "./history.mjs";
 import { quota, commentator } from "./quota.mjs";
@@ -15,6 +16,13 @@ CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,email TEXT UNIQUE,name T
 CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,uid INTEGER,expires INTEGER);
 CREATE TABLE IF NOT EXISTS picks(uid INTEGER,inning INTEGER,overNo INTEGER,bucket TEXT,score INTEGER,PRIMARY KEY(uid,inning,overNo));
 CREATE TABLE IF NOT EXISTS chat(id INTEGER PRIMARY KEY,uid INTEGER,name TEXT,text TEXT,time INTEGER);`);
+if (
+  !db
+    .prepare("pragma table_info(users)")
+    .all()
+    .some((x) => x.name === "team")
+)
+  db.exec("ALTER TABLE users ADD COLUMN team TEXT DEFAULT 'Neutral'");
 const columns = db.prepare("PRAGMA table_info(picks)").all();
 for (const col of ["actual", "voided"])
   if (!columns.some((c) => c.name === col))
@@ -212,7 +220,18 @@ app.post(["/api/auth/signup", "/api/auth/login"], async (r, s) => {
     id,
     Date.now() + 86400000,
   );
-  s.json({ token, user: { id, email, name: u.name, role } });
+  if (r.get("x-pulse") === "app")
+    s.cookie("pulse", token, {
+      path: "/api",
+      sameSite: "strict",
+      httpOnly: true,
+      secure: !["localhost", "127.0.0.1"].includes(r.hostname),
+      maxAge: 86400000,
+    });
+  s.set("Cache-Control", "no-store").json({
+    token,
+    user: { id, email, name: u.name, role, team: u.team },
+  });
 });
 app.get("/api/matches", (r, s) =>
   s.json({
@@ -249,15 +268,41 @@ app.get(root + "balls", (r, s) => {
 });
 app.get(root + "leaderboard", (r, s) => s.json({ leaderboard: leaders() }));
 app.use("/api", (r, s, next) => {
-  r.key = hash(r.get("authorization")?.match(/^Bearer (.+)$/)?.[1] || "");
+  r.key = hash(
+    r.get("authorization")?.match(/^Bearer (.+)$/)?.[1] ||
+      (r.get("x-pulse") === "app" &&
+        r.get("cookie")?.match(/(?:^|; *)pulse=([a-f0-9]{64})/i)?.[1]) ||
+      "",
+  );
   r.user = sql(
-    "SELECT id,name,role FROM users JOIN sessions ON users.id=uid WHERE hash=? AND expires>?",
+    "SELECT id,name,role,email,team FROM users JOIN sessions ON users.id=uid WHERE hash=? AND expires>?",
   ).get(r.key, Date.now());
   if (!r.user) return fail(s, 401, "Sign in to participate");
   next();
 });
+app.get("/api/auth/me", (r, s) =>
+  s.set("Cache-Control", "no-store").json({ user: r.user }),
+);
+app.post("/api/profile", (r, s) => {
+  const { name, team } = r.body || {};
+  if (
+    typeof name !== "string" ||
+    !name.trim() ||
+    name.length > 32 ||
+    !["Neutral", "India", "Australia"].includes(team)
+  )
+    return fail(s, 400, "Check display name and team");
+  sql("UPDATE users SET name=?,team=? WHERE id=?").run(
+    name.trim(),
+    team,
+    r.user.id,
+  );
+  broadcast({ type: "leaderboard", leaders: leaders() });
+  s.json({ user: { ...r.user, name: name.trim(), team } });
+});
 app.post("/api/auth/logout", (r, s) => {
   sql("DELETE FROM sessions WHERE hash=?").run(r.key);
+  s.clearCookie("pulse", { path: "/api" });
   s.json({ ok: true });
 });
 app.post(root + "simulate", (r, s) =>
@@ -346,6 +391,8 @@ app.post(root + "ask", async (r, s) => {
     ["wickets", b.wickets + " wickets"],
     ["last", b.batter + " • " + b.event],
   ]);
+  const direct = extraAnswer(q, deliveries);
+  if (direct) return s.json({ answer: direct, seq: b.seq });
   const local = /^(who is (the )?)?(top scorer|highest run scorer)\??$/i.test(
     q.trim(),
   )
