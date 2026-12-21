@@ -31,7 +31,10 @@ const bundle = await build({
   entryPoints: ["client.jsx"],
   bundle: true,
   minify: true,
-  define: { __DEMO__: String(!!demo) },
+  define: {
+    __PHONE__: String(!!demo && process.argv[3] === "--phone"),
+    __DEMO__: String(!!demo),
+  },
   write: false,
 });
 const js = bundle.outputFiles[0].text;

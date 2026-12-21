@@ -126,7 +126,9 @@ const sample = () => {
   return balls;
 };
 const website =
-  !matchMedia("(display-mode: standalone)").matches && !navigator.standalone;
+  !__PHONE__ &&
+  !matchMedia("(display-mode: standalone)").matches &&
+  !navigator.standalone;
 let installEvent;
 if (!demo) {
   if ("serviceWorker" in navigator)
@@ -202,9 +204,12 @@ function PulseBar({ b, go, page, status }) {
           {target ? "Predict over " + target.over : "View picks"}
           <ChevronRight />
         </button>
-        <button className="detail" onClick={() => go(8)}>
+        <button
+          className={website ? "detail" : "appFeed"}
+          onClick={() => go(8)}
+        >
           <Activity />
-          Commentary
+          {website ? "Commentary" : "Feed"}
         </button>
         <button
           aria-current={page === 7 ? "page" : undefined}
@@ -718,7 +723,7 @@ function App() {
     [leaders, L] = useState([]),
     [ai, M] = useState(false),
     [auth, A] = useState(null),
-    [mode, F] = useState(""),
+    [screen, F] = useState(""),
     [notice, N] = useState(""),
     [answer, Q] = useState(""),
     [busy, D] = useState(false),
@@ -727,6 +732,7 @@ function App() {
     [question, ask] = useState(""),
     [error, E] = useState(""),
     [sync, S] = useState(0);
+  const mode = screen || (!website && !auth ? "login" : "");
   const latest = useRef(0);
   const b = balls.at(-1);
   const guest = useRef({
@@ -948,7 +954,8 @@ function App() {
         A({ user: { ...guest.current } });
       } else A(await request("auth/" + mode, data));
       open("");
-      if (page === 0) go(5);
+      if (!website) go(0);
+      else if (page === 0) go(5);
     });
   }
   function save(e, form) {
@@ -1033,6 +1040,9 @@ function App() {
       }
     });
   }
+  if (!website && !ready) return <main role="status">Opening CricPulse…</main>;
+  if (!website && !auth && (b || navigator.onLine))
+    return <Login {...{ mode, open, submit, busy, error, demo }} app />;
   if (!b) {
     let saved;
     try {
@@ -1080,21 +1090,25 @@ function App() {
   };
   return (
     <>
-      <header>
+      <header className={website ? "" : "appShell"}>
         <div className="container">
           <button className="logo" onClick={() => go(0)}>
             <i />
             Cric<span>Pulse</span>
           </button>
-          <nav>
+          <nav aria-label="Match navigation" className={website ? "" : "dock"}>
             {tabs.map(([name, Icon], i) => (
               <button
                 key={name}
                 aria-current={page === i ? "page" : undefined}
                 onClick={() => go(i)}
               >
-                <Icon />
-                {name}
+                <span className="tabGlyph">
+                  <Icon />
+                </span>
+                {website
+                  ? name
+                  : ["Match", "Score", "Predict", "Chat", "Ask AI"][i]}
               </button>
             ))}
           </nav>
@@ -1119,87 +1133,91 @@ function App() {
                 Sign in
               </button>
             )}
-            <button
-              className={website ? "menuTrigger webMenu" : "menuTrigger"}
-              data-signed-in={!!auth}
-              aria-label="Open menu"
-              aria-haspopup="dialog"
-              onClick={() => drawer.current.showModal()}
-            >
-              <Menu />
-            </button>
+            {website && (
+              <button
+                className={website ? "menuTrigger webMenu" : "menuTrigger"}
+                data-signed-in={!!auth}
+                aria-label="Open menu"
+                aria-haspopup="dialog"
+                onClick={() => drawer.current.showModal()}
+              >
+                <Menu />
+              </button>
+            )}{" "}
           </div>
         </div>
-        <dialog
-          ref={drawer}
-          className="drawer"
-          aria-label="Match menu"
-          onClick={(e) => {
-            if (
-              e.target === e.currentTarget &&
-              e.clientX < e.currentTarget.getBoundingClientRect().left
-            )
-              e.currentTarget.close();
-          }}
-        >
-          <div className="heading">
-            <strong>Match menu</strong>
-            <button
-              aria-label="Close menu"
-              onClick={() => drawer.current.close()}
-            >
-              <X />
-            </button>
-          </div>
-          <div className="routes">
-            {[...tabs, ["Commentary", Activity], ["Squads", Users]].map(
-              ([title, Icon], i) => {
-                const dest = [0, 1, 2, 3, 4, 8, 7][i];
-                return (
-                  <button
-                    key={title}
-                    aria-current={page === dest ? "page" : undefined}
-                    onClick={() => go(dest)}
-                  >
-                    <Icon />
-                    {title}
-                  </button>
-                );
-              },
-            )}
-          </div>
-          {website && !auth && (
-            <button
-              className="action"
-              disabled={!ready}
-              onClick={() => {
-                drawer.current.close();
-                open("login");
-              }}
-            >
-              <UserRound />
-              Sign in
-            </button>
-          )}
-          {auth && (
-            <>
-              {website && (
-                <button onClick={() => go(6)}>
-                  <UserRound />
-                  Profile
-                </button>
+        {website && (
+          <dialog
+            ref={drawer}
+            className="drawer"
+            aria-label="Match menu"
+            onClick={(e) => {
+              if (
+                e.target === e.currentTarget &&
+                e.clientX < e.currentTarget.getBoundingClientRect().left
+              )
+                e.currentTarget.close();
+            }}
+          >
+            <div className="heading">
+              <strong>Match menu</strong>
+              <button
+                aria-label="Close menu"
+                onClick={() => drawer.current.close()}
+              >
+                <X />
+              </button>
+            </div>
+            <div className="routes">
+              {[...tabs, ["Commentary", Activity], ["Squads", Users]].map(
+                ([title, Icon], i) => {
+                  const dest = [0, 1, 2, 3, 4, 8, 7][i];
+                  return (
+                    <button
+                      key={title}
+                      aria-current={page === dest ? "page" : undefined}
+                      onClick={() => go(dest)}
+                    >
+                      <Icon />
+                      {title}
+                    </button>
+                  );
+                },
               )}
-              <button onClick={() => go(5)}>
-                <ChartNoAxesColumn />
-                My dashboard
+            </div>
+            {website && !auth && (
+              <button
+                className="action"
+                disabled={!ready}
+                onClick={() => {
+                  drawer.current.close();
+                  open("login");
+                }}
+              >
+                <UserRound />
+                Sign in
               </button>
-              <button className="exitFan" onClick={logout} disabled={busy}>
-                <LogOut />
-                Sign out
-              </button>
-            </>
-          )}
-        </dialog>
+            )}
+            {auth && (
+              <>
+                {website && (
+                  <button onClick={() => go(6)}>
+                    <UserRound />
+                    Profile
+                  </button>
+                )}
+                <button onClick={() => go(5)}>
+                  <ChartNoAxesColumn />
+                  My dashboard
+                </button>
+                <button className="exitFan" onClick={logout} disabled={busy}>
+                  <LogOut />
+                  Sign out
+                </button>
+              </>
+            )}
+          </dialog>
+        )}
         <PulseBar
           {...{ b, go, page }}
           status={
@@ -1468,9 +1486,15 @@ function App() {
                 Cric<span>Pulse</span>
               </div>
               <p>
-                Follow a simulated T20 match, ball by ball. Check the scorecard,
-                ask about the innings and chat with other fans. Predict the next
-                over before it starts and see where you rank.
+                CricPulse brings the scorecard, ball-by-ball commentary and fan
+                chat together for a simulated T20 match. Joining halfway
+                through? Catch up on the latest wickets and boundaries, or ask
+                who’s leading the scoring.
+              </p>
+              <p>
+                Before the next over starts, pick a run range. When the over
+                ends, see how close you came and check your place on the
+                leaderboard.
               </p>
             </section>
             <section className="getApp">

@@ -10,16 +10,20 @@ import {
   UserRound,
   Radio,
 } from "lucide-react";
-export function Login({ mode, open, submit, busy, error, demo }) {
+export function Login({ mode, open, submit, busy, error, demo, app }) {
   const [visible, show] = useState(false);
   const signup = mode === "signup";
   return (
     <main className="login">
       <section className="poster">
-        <button onClick={() => open("")}>
-          <ArrowLeft />
-          Match centre
-        </button>
+        {app ? (
+          <strong className="access">T20 • FAN ACCESS</strong>
+        ) : (
+          <button onClick={() => open("")}>
+            <ArrowLeft />
+            Match centre
+          </button>
+        )}
         <div>
           <small>T20 • FAN ACCESS</small>
           <h1>
