@@ -702,40 +702,16 @@ footer {
 }
 @media (max-width: 900px) {
   nav {
-    position: fixed;
-    bottom: 0;
-    inset-inline: 0;
-    height: auto;
-    background: #14171efc;
-    border-top: 1px solid #313744;
-    z-index: 10;
-    gap: 0;
-    padding: 0 6px env(safe-area-inset-bottom);
-  }
-  nav button {
-    flex: 1;
-    min-height: 66px;
-    flex-direction: column;
-    font-size: 11px;
-    gap: 4px;
-  }
-  nav button[aria-current]:after {
-    top: 0;
-    bottom: auto;
-    inset-inline: 25%;
-  }
-  nav svg {
-    height: 21px;
-    width: 21px;
+    display: none;
   }
   .container {
     height: 62px;
   }
   main {
-    padding: 15px 0 90px;
+    padding: 15px 0;
   }
   .toast {
-    bottom: 90px;
+    bottom: 20px;
   }
 }
 @media (max-width: 760px) {
@@ -966,7 +942,7 @@ footer {
   }
 }
 html {
-  scroll-padding-bottom: 90px;
+  scroll-padding-bottom: 20px;
 }
 .avatar,
 .identity strong {
@@ -1294,16 +1270,6 @@ header > .container {
     font-size: 12px;
     gap: 6px;
   }
-  nav button[aria-current] {
-    background: linear-gradient(#ff824d1a, transparent);
-    border-radius: 10px 10px 0 0;
-  }
-  nav button[aria-current]:after {
-    inset-inline: 32%;
-  }
-  nav {
-    box-shadow: 0 -8px 25px #0003;
-  }
 }
 @media (max-width: 650px) {
   .rosters {
@@ -1315,5 +1281,101 @@ header > .container {
   }
   .rosterHead input {
     max-width: none;
+  }
+}
+.menuTrigger {
+  display: none;
+}
+.desktopControls,
+.demoControls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.desktopControls:empty {
+  display: none;
+}
+.drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(320px, 88vw);
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 20px 0 0 20px;
+  padding: 20px 18px calc(24px + env(safe-area-inset-bottom));
+  background: #13161d;
+}
+.drawer::backdrop {
+  background: #03050ac9;
+}
+.drawer .heading {
+  font-size: 20px;
+  margin-bottom: 14px;
+}
+.drawer .heading button,
+.menuTrigger {
+  width: 40px;
+  background: #222732;
+  border-radius: 10px;
+}
+.routes {
+  border-block: 1px solid var(--line);
+  padding: 10px 0;
+  margin-bottom: 12px;
+}
+.routes button,
+.drawer > button {
+  display: flex;
+  justify-content: start;
+  width: 100%;
+  padding: 0 14px;
+  gap: 14px;
+  min-height: 46px;
+  border-radius: 10px;
+}
+.routes button[aria-current] {
+  color: var(--accent);
+  background: #ff824d18;
+}
+.exitFan {
+  border: 1px solid #66373c;
+  background: #291b21;
+  color: #ff9d99;
+  border-radius: 12px;
+  min-height: 48px;
+  width: 100%;
+}
+.exitFan:hover:not(:disabled) {
+  background: #462328;
+  color: white;
+}
+.drawer .exitFan {
+  margin-top: 10px;
+}
+.demoControls {
+  margin-top: 20px;
+  justify-content: space-around;
+}
+@media (max-width: 900px) {
+  .menuTrigger {
+    display: flex;
+  }
+  .desktopControls {
+    display: none;
+  }
+  .ticker button:last-child {
+    margin-left: auto;
+  }
+  .drawer .step {
+    font-size: 14px;
+  }
+}
+@media (min-width: 901px) and (max-width: 1070px) {
+  .ticker button + button:before {
+    margin: 0 3px 0 8px;
+  }
+  .ticker button {
+    gap: 6px;
   }
 }

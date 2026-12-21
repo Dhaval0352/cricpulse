@@ -3,6 +3,8 @@ import { extraAnswer } from "./engine.mjs";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  Menu,
+  LogOut,
   Users,
   Radio,
   ChartNoAxesColumn,
@@ -197,6 +199,10 @@ function PulseBar({ b, go, page, status }) {
           <Target />
           {target ? "Predict over " + target.over : "View picks"}
           <ChevronRight />
+        </button>
+        <button className="detail" onClick={() => go(8)}>
+          <Activity />
+          Commentary
         </button>
         <button
           aria-current={page === 7 ? "page" : undefined}
@@ -464,6 +470,27 @@ function Chart({ totals }) {
     </article>
   );
 }
+function describeBall(x) {
+  const line =
+    {
+      W: "Out! " + x.batter + " departs for " + x.bat[x.batter] + ".",
+      Wd: "Wide. One extra and another delivery to come.",
+      Nb: "No ball. One extra, the ball must be bowled again.",
+      0: "Dot ball. No change to the score.",
+      1: "A single for " + x.batter + ".",
+      2: "Two runs for " + x.batter + ".",
+      4: "Four! " + x.batter + " finds the boundary.",
+      6: "Six! " + x.batter + " clears the rope.",
+    }[x.event] || runs(x) + " runs.";
+  return (
+    line +
+    (x.end
+      ? " Innings over."
+      : x.complete
+        ? " End of over " + x.over + " · " + x.overRuns + " runs."
+        : "")
+  );
+}
 function Feed({ balls }) {
   const [filter, setFilter] = useState("All"),
     [more, expand] = useState(false);
@@ -507,17 +534,14 @@ function Feed({ balls }) {
               {bowlerFor(x)} to {x.batter}
             </b>
             <div>
-              {x.commentary ||
-                {
-                  W: "Wicket!",
-                  Wd: "Wide, one extra",
-                  Nb: "No ball, one extra",
-                  0: "Dot ball",
-                  1: "Single",
-                  4: "Four!",
-                  6: "Six!",
-                }[x.event] ||
-                x.event + " runs"}
+              {x.commentary ? (
+                <>
+                  <em>AI · </em>
+                  {x.commentary}
+                </>
+              ) : (
+                describeBall(x)
+              )}
             </div>
           </div>
           <small>
@@ -711,7 +735,9 @@ function App() {
         .catch(() => {})
         .finally(() => setReady(true));
   }, []);
+  const drawer = useRef(null);
   function go(i) {
+    drawer.current?.close();
     setPage(i);
     window.scrollTo(0, 0);
   }
@@ -929,10 +955,14 @@ function App() {
     });
   }
   function logout() {
+    drawer.current?.close();
     run(async () => {
       if (!demo) await request("auth/logout", {});
+      latest.current++;
       A(null);
       P(empty);
+      ask("");
+      N("Signed out");
       Q("");
       if (demo) {
         L([]);
@@ -1014,6 +1044,22 @@ function App() {
   if (mode === "login" || mode === "signup")
     return <Login {...{ mode, open, submit, busy, error, demo }} />;
   const figures = stats(balls);
+  const controls = (
+    <>
+      {" "}
+      {demo ? (
+        <>
+          <button className="step" onClick={() => advance(1)}>
+            Next ball
+          </button>
+          <button className="action" onClick={() => pause(!paused)}>
+            {paused ? <Play /> : <Pause />}
+            {paused ? "Resume" : "Pause"}
+          </button>
+        </>
+      ) : null}
+    </>
+  );
   const prediction = { b, mine, auth, submit: predict, busy, online, go };
   return (
     <>
@@ -1036,17 +1082,8 @@ function App() {
             ))}
           </nav>
           <div className="actions">
-            {demo ? (
-              <>
-                <button className="step" onClick={() => advance(1)}>
-                  Next ball
-                </button>
-                <button className="action" onClick={() => pause(!paused)}>
-                  {paused ? <Play /> : <Pause />}
-                  {paused ? "Resume" : "Pause"}
-                </button>
-              </>
-            ) : (
+            <div className="desktopControls">{controls}</div>
+            {!demo && (
               <>
                 <button
                   className="install"
@@ -1081,8 +1118,68 @@ function App() {
                 Sign in
               </button>
             )}
+            <button
+              className="menuTrigger"
+              aria-label="Open menu"
+              aria-haspopup="dialog"
+              onClick={() => drawer.current.showModal()}
+            >
+              <Menu />
+            </button>
           </div>
         </div>
+        <dialog
+          ref={drawer}
+          className="drawer"
+          aria-label="Match menu"
+          onClick={(e) => {
+            if (
+              e.target === e.currentTarget &&
+              e.clientX < e.currentTarget.getBoundingClientRect().left
+            )
+              e.currentTarget.close();
+          }}
+        >
+          <div className="heading">
+            <strong>Match menu</strong>
+            <button
+              aria-label="Close menu"
+              onClick={() => drawer.current.close()}
+            >
+              <X />
+            </button>
+          </div>
+          <div className="routes">
+            {[...tabs, ["Commentary", Activity], ["Squads", Users]].map(
+              ([title, Icon], i) => {
+                const dest = [0, 1, 2, 3, 4, 8, 7][i];
+                return (
+                  <button
+                    key={title}
+                    aria-current={page === dest ? "page" : undefined}
+                    onClick={() => go(dest)}
+                  >
+                    <Icon />
+                    {title}
+                  </button>
+                );
+              },
+            )}
+          </div>
+          {auth && (
+            <>
+              <button onClick={() => go(5)}>
+                <UserRound />
+                My dashboard
+              </button>
+              <button className="exitFan" onClick={logout} disabled={busy}>
+                <LogOut />
+                Sign out
+              </button>
+            </>
+          )}
+          {demo && <div className="demoControls">{controls}</div>}
+        </dialog>
         <PulseBar
           {...{ b, go, page }}
           status={
@@ -1091,7 +1188,18 @@ function App() {
         />
       </header>
       <main>
-        {page === 7 ? (
+        {page === 8 ? (
+          <section>
+            <h1>Commentary</h1>
+            <p>
+              {demo || !ai
+                ? "Based on simulated deliveries"
+                : "AI lines are labelled when available"}{" "}
+              · Innings {b.inning}
+            </p>
+            <Feed balls={balls} />
+          </section>
+        ) : page === 7 ? (
           <Squads {...{ b, figures, go }} />
         ) : page >= 5 && auth ? (
           <Account

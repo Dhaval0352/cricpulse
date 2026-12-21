@@ -258,7 +258,7 @@ export function Account({
               Watch live <ArrowRight />
             </button>
           </article>
-          <button className="link" onClick={logout} disabled={busy}>
+          <button className="exitFan" onClick={logout} disabled={busy}>
             <LogOut />
             Sign out
           </button>

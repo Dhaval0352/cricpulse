@@ -15,7 +15,11 @@ with sync_playwright() as p:
     def click(name):
         t.get_by_role("button", name=name, exact=True).first.click()
     def navigate(name):
-        t.locator("nav").get_by_role("button", name=name, exact=True).click()
+        if t.locator(".menuTrigger").is_visible():
+            click("Open menu")
+            t.locator(".routes").get_by_role("button",name=name,exact=True).click()
+        else:
+            t.locator("nav").get_by_role("button",name=name,exact=True).click()
     for w in [360,390,768,1024,1440,1920]:
         t.set_viewport_size({"width":w,"height":900})
         for tab in ["Match","Scorecard","Predict","Fan chat","Ask AI"]:
