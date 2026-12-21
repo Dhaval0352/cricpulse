@@ -125,6 +125,8 @@ const sample = () => {
     balls.push(bowl(balls.at(-1), e));
   return balls;
 };
+const website =
+  !matchMedia("(display-mode: standalone)").matches && !navigator.standalone;
 let installEvent;
 if (!demo) {
   if ("serviceWorker" in navigator)
@@ -1097,32 +1099,17 @@ function App() {
             ))}
           </nav>
           <div className="actions">
-            {!demo && (
-              <>
-                <button
-                  className="install"
-                  aria-label="Install app"
-                  title="Install app"
-                  onClick={() => {
-                    if (installEvent) {
-                      installEvent.prompt();
-                      installEvent = null;
-                    } else open("install");
-                  }}
-                >
-                  <Download />
-                </button>
-              </>
-            )}
             {auth ? (
-              <button
-                aria-label="Dashboard"
-                title="Dashboard"
-                className="avatar"
-                onClick={() => go(5)}
-              >
-                {auth.user.name.slice(0, 2).toUpperCase()}
-              </button>
+              !website && (
+                <button
+                  aria-label="Dashboard"
+                  title="Dashboard"
+                  className="avatar"
+                  onClick={() => go(5)}
+                >
+                  {auth.user.name.slice(0, 2).toUpperCase()}
+                </button>
+              )
             ) : (
               <button
                 className="action"
@@ -1133,7 +1120,8 @@ function App() {
               </button>
             )}
             <button
-              className="menuTrigger"
+              className={website ? "menuTrigger webMenu" : "menuTrigger"}
+              data-signed-in={!!auth}
               aria-label="Open menu"
               aria-haspopup="dialog"
               onClick={() => drawer.current.showModal()}
@@ -1180,10 +1168,29 @@ function App() {
               },
             )}
           </div>
+          {website && !auth && (
+            <button
+              className="action"
+              disabled={!ready}
+              onClick={() => {
+                drawer.current.close();
+                open("login");
+              }}
+            >
+              <UserRound />
+              Sign in
+            </button>
+          )}
           {auth && (
             <>
+              {website && (
+                <button onClick={() => go(6)}>
+                  <UserRound />
+                  Profile
+                </button>
+              )}
               <button onClick={() => go(5)}>
-                <UserRound />
+                <ChartNoAxesColumn />
                 My dashboard
               </button>
               <button className="exitFan" onClick={logout} disabled={busy}>
@@ -1222,7 +1229,7 @@ function App() {
               leaders,
               b,
               go,
-              logout,
+              logout: website ? null : logout,
               save,
               busy,
               profile: page === 6,
@@ -1453,10 +1460,57 @@ function App() {
             </>
           )}
         </div>
-        <footer>
-          CricPulse · T20 simulator{" "}
-          {demo ? "· Offline preview" : ai ? "· AI configured" : "· Basic mode"}
-        </footer>
+        {website ? (
+          <footer className="aboutSite">
+            <section>
+              <div className="logo">
+                <i />
+                Cric<span>Pulse</span>
+              </div>
+              <p>
+                Follow a simulated T20 match, ball by ball. Check the scorecard,
+                ask about the innings and chat with other fans. Predict the next
+                over before it starts and see where you rank.
+              </p>
+            </section>
+            <section className="getApp">
+              <h2>
+                <Download />
+                Get the CricPulse app
+              </h2>
+              <p>
+                Open CricPulse from your home screen and check the last saved
+                score even when you’re offline.
+              </p>
+              <button
+                className="action"
+                onClick={async () => {
+                  const event = installEvent;
+                  installEvent = null;
+                  if (event) {
+                    try {
+                      await event.prompt();
+                      return;
+                    } catch {}
+                  }
+                  open("install");
+                }}
+              >
+                <Download />
+                Install app
+              </button>
+            </section>
+          </footer>
+        ) : (
+          <footer>
+            CricPulse · T20 simulator{" "}
+            {demo
+              ? "· Offline preview"
+              : ai
+                ? "· AI configured"
+                : "· Basic mode"}
+          </footer>
+        )}
       </main>
       {notice && (
         <div role="status" className="toast">
@@ -1476,6 +1530,16 @@ function App() {
               <X />
             </button>
           </div>
+          {demo && (
+            <p>
+              <em>Offline preview</em> · Installation will be available on the
+              hosted website.
+            </p>
+          )}
+          <p>
+            CricPulse installs as a web app. On desktop, use the install icon in
+            Chrome or Edge when available.
+          </p>
           <p>
             In Android Chrome, open the menu and select Install app or Add to
             Home screen.

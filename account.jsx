@@ -150,10 +150,12 @@ export function Account({
             <h1>{user.name}</h1>
           </div>
         </div>
-        <button className="action" onClick={() => go(profile ? 5 : 6)}>
-          <UserRound />
-          {profile ? "Dashboard" : "Edit profile"}
-        </button>
+        {logout && (
+          <button className="action" onClick={() => go(profile ? 5 : 6)}>
+            <UserRound />
+            {profile ? "Dashboard" : "Edit profile"}
+          </button>
+        )}
       </div>
       <div className="layout">
         {profile ? (
@@ -258,10 +260,12 @@ export function Account({
               Watch live <ArrowRight />
             </button>
           </article>
-          <button className="exitFan" onClick={logout} disabled={busy}>
-            <LogOut />
-            Sign out
-          </button>
+          {logout && (
+            <button className="exitFan" onClick={logout} disabled={busy}>
+              <LogOut />
+              Sign out
+            </button>
+          )}
         </div>
       </div>
     </>
