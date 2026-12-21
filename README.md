@@ -30,3 +30,5 @@ Build with docker build -t cricpulse . and run with docker run --rm -p 3000:3000
 
 ## AI usage log
 ChatGPT Codex translated the brief, wrote application code, tests, styling and documentation, ran local checks and corrected the bucket schema after inspecting the challenge screenshot. The optional runtime model generates commentary and classifies chat and questions. The participant must review and explain the code before submission.
+
+See [hosting setup and verification](DEPLOYMENT.md) for the free demo deployment. Codex also implemented compact history, quota controls, replay tests and the smoke check.

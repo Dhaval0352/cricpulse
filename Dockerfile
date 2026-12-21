@@ -3,7 +3,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY public public
-COPY client.jsx server.mjs engine.mjs quota.mjs ./
+COPY client.jsx server.mjs engine.mjs quota.mjs history.mjs ./
 RUN npm run build && mkdir /data && chown node /data
 ENV DB=/data/pulse.db
 USER node

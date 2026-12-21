@@ -41,7 +41,7 @@ function App() {
         M(m);
         C(m.chat);
         L(m.leaders);
-        if (!seq) {
+        if (!seq || m.recent[0].seq < seq) {
           B(m.recent);
           seq = m.recent[0].seq;
         }

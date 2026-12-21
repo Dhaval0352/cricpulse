@@ -1,3 +1,5 @@
+import { createServer } from "node:http";
+import { history } from "./history.mjs";
 import { quota, commentator } from "./quota.mjs";
 import express from "express";
 import helmet from "helmet";
@@ -11,17 +13,15 @@ const env = process.env,
 db.exec(`PRAGMA journal_mode=WAL;
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,email TEXT UNIQUE,name TEXT,salt TEXT,password TEXT,role TEXT);
 CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,uid INTEGER,expires INTEGER);
-CREATE TABLE IF NOT EXISTS balls(seq INTEGER PRIMARY KEY,data TEXT);
 CREATE TABLE IF NOT EXISTS picks(uid INTEGER,inning INTEGER,overNo INTEGER,bucket TEXT,score INTEGER,PRIMARY KEY(uid,inning,overNo));
 CREATE TABLE IF NOT EXISTS chat(id INTEGER PRIMARY KEY,uid INTEGER,name TEXT,text TEXT,time INTEGER);`);
 const sql = (q) => db.prepare(q),
   hash = (s) => createHash("sha256").update(s).digest("hex"),
   random = () => randomBytes(32).toString("hex");
 const app = express();
+if (env.PROXY_HOPS === "1") app.set("trust proxy", 1);
 app.use(helmet(), express.json({ limit: "8kb" }), express.static("public"));
-const server = app.listen(Number(env.PORT ?? 3000), () =>
-  console.log("Listening", server.address().port),
-);
+const server = createServer(app);
 const hub = new WebSocketServer({ server, path: "/ws", maxPayload: 1024 });
 function send(c, x) {
   if (c.bufferedAmount > 4e6) return c.terminate();
@@ -30,12 +30,8 @@ function send(c, x) {
 function broadcast(x) {
   for (const c of hub.clients) if (c.valid) send(c, x);
 }
-const parse = (x) => JSON.parse(x.data);
-let last = sql("SELECT data FROM balls ORDER BY seq DESC LIMIT 1").get();
-last = last ? parse(last) : null;
-function replay(since) {
-  return sql("SELECT data FROM balls WHERE seq>? ORDER BY seq").iterate(since);
-}
+const log = history(db);
+let last = log.latest();
 hub.on("connection", (c, r) => {
   c.on("error", () => c.terminate());
   const q = new URL(r.url, "http://local").searchParams,
@@ -49,11 +45,10 @@ hub.on("connection", (c, r) => {
   c.valid = true;
   let cursor = n;
   function pump() {
-    const rows = sql(
-      "SELECT seq,data FROM balls WHERE seq>? ORDER BY seq LIMIT 100",
-    ).all(cursor);
+    if (c.readyState !== 1) return;
+    const rows = log.page(cursor);
     for (const row of rows) {
-      send(c, parse(row));
+      send(c, row);
       cursor = row.seq;
     }
     if (cursor < last.seq && c.readyState === 1) {
@@ -100,7 +95,7 @@ function tick() {
   const b = bowl(last);
   db.exec("BEGIN IMMEDIATE");
   try {
-    sql("INSERT INTO balls VALUES(?,?)").run(b.seq, JSON.stringify(b));
+    log.append(b);
     if (b.complete || b.end)
       for (const p of sql(
         "SELECT * FROM picks WHERE inning=? AND overNo=?",
@@ -108,6 +103,11 @@ function tick() {
         sql(
           "UPDATE picks SET score=? WHERE uid=? AND inning=? AND overNo=?",
         ).run(points(p.bucket, b.overRuns), p.uid, b.inning, b.over);
+    // A next-over pick is void if the batting side was all out first.
+    if (b.end)
+      sql(
+        "DELETE FROM picks WHERE inning=? AND overNo>? AND score IS NULL",
+      ).run(b.inning, b.over);
     db.exec("COMMIT");
   } catch (e) {
     db.exec("ROLLBACK");
@@ -120,9 +120,7 @@ function tick() {
   comment(b.event).then((commentary) => {
     if (!commentary) return;
     if (last.seq === b.seq) last.commentary = commentary;
-    sql(
-      "UPDATE balls SET data=json_set(data,'$.commentary',?) WHERE seq=?",
-    ).run(commentary, b.seq);
+    log.annotate(b.seq, commentary);
     broadcast({ type: "commentary", seq: b.seq, commentary });
   });
   return b;
@@ -201,9 +199,7 @@ app.get("/api/matches", (r, s) =>
     buckets,
     ai: enabled,
     chat: sql("SELECT * FROM chat ORDER BY id DESC LIMIT 30").all().reverse(),
-    recent: sql("SELECT data FROM balls ORDER BY seq DESC LIMIT 30")
-      .all()
-      .map(parse),
+    recent: log.page(Math.max(0, last.seq - 30), 30).reverse(),
     leaders: leaders(),
   }),
 );
@@ -211,7 +207,23 @@ const root = "/api/matches/demo/";
 app.get(root + "balls", (r, s) => {
   let n = Number(r.query.since || 0);
   if (!Number.isSafeInteger(n) || n < 0) return fail(s, 400, "Invalid since");
-  s.json({ balls: Array.from(replay(n), parse) });
+  // Keep a fixed upper bound even when a client reads slower than the simulator.
+  const until = last.seq;
+  s.type("json").write('{"balls":[');
+  let first = true;
+  function streamPage() {
+    if (s.destroyed) return;
+    if (n >= until) return s.end("]}");
+    const rows = log.page(n, Math.min(100, until - n));
+    if (!rows.length) return s.destroy();
+    const data = JSON.stringify(rows).slice(1, -1);
+    n = rows.at(-1).seq;
+    const ready = s.write((first ? "" : ",") + data);
+    first = false;
+    if (ready) setImmediate(streamPage);
+    else s.once("drain", streamPage);
+  }
+  streamPage();
 });
 app.get(root + "leaderboard", (r, s) => s.json({ leaderboard: leaders() }));
 app.use("/api", (r, s, next) => {
@@ -329,4 +341,9 @@ app.post(root + "ask", async (r, s) => {
 });
 app.use((e, r, s, next) =>
   fail(s, e.status || 500, "Could not process request"),
+);
+
+server.listen(
+  { port: Number(env.PORT ?? 3000), host: env.IP || "0.0.0.0" },
+  () => console.log("Listening", server.address().port),
 );
