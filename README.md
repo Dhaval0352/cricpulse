@@ -1,0 +1,32 @@
+# CricPulse | Every Ball. Every Beat.
+
+A mobile-first entry for Krikbuzz Live. Follow a simulated T20 innings, predict the next over, chat with fans and query the scoreboard. Scores are synthetic. No external cricket feed is required.
+
+## Run locally
+Install Node.js 24 and npm. In PowerShell from the extracted project folder run
+
+    npm ci
+    Copy-Item .env.example .env
+    npm run build
+    npm start
+
+Open http://localhost:3000 and select Sign in → Create account. Use a new test address and a throwaway password of at least eight characters. No shared credentials ship. Sign in again after refresh. Stop with Ctrl+C. The server serves both React and the API. Rebuild after changing client.jsx.
+
+The default database is pulse.db. Set ADMIN_EMAIL and a unique ADMIN_PASSWORD (12+ characters) before first launch to seed an admin. Existing users are never promoted. For AI set AI_URL to the full HTTPS chat completions endpoint of a trusted OpenAI-compatible provider, AI_MODEL to its model ID and AI_KEY in private server settings. Never commit .env. Each ball can trigger a request (34,560/day at 2.5 s). Check quotas and disable billing first. Chat text and questions go to that provider when enabled. Without it the app labels basic mode, shows delivery facts, filters some abusive words locally and supports five question patterns.
+
+## HTTP and socket contract
+All paths below are relative to /api except /ws. Send JSON and Authorization Bearer tokens for authenticated POSTs.
+
+- GET /health returns {"status":"ok"}. GET /matches includes demo, current score and recent activity.
+- POST /auth/signup {email,password,name} and /auth/login {email,password} return {token,user}. POST /auth/logout revokes the session.
+- GET /matches/demo/balls?since=12 returns {balls} in ascending sequence. Connect to /ws?matchId=demo&since=12 for replay then live JSON. Dispatch by type (ball, chat, commentary, leaderboard).
+- POST /matches/demo/predictions {"innings":1,"over":2,"bucket":"11+"}. Use next over and current innings. Choices are 0-5, 6-10 and 11+. GET /matches/demo/leaderboard lists cumulative points.
+- POST /matches/demo/chat {text} enforces five attempts per ten seconds and returns 422 for blocked messages. POST /matches/demo/ask {question} returns {answer,seq}. POST /matches/demo/simulate advances one delivery for admins only.
+
+## Verify and deploy
+Run npm test for isolated Node tests. For browser QA run pip install playwright and python -m playwright install chromium, then python browser.py against a fresh local instance in basic mode. CHROME optionally specifies a browser executable. Never run the smoke test against real data.
+
+Build with docker build -t cricpulse . and run with docker run --rm -p 3000:3000 -v pulse-data:/data cricpulse. Alternatively run the Node commands above on a persistent host. Use one always-on process with TLS and WebSocket upgrades, a writable permanent DB path, secret settings, health monitoring and disk alerts. Back up with SQLite online backup before updates. Restore a matched backup and prior build for rollback. Verify incognito access, replay and fan-out on the public URL. A sleeping host or ephemeral disk breaks this design. See PROJECT_STATUS.md for release gaps.
+
+## AI usage log
+ChatGPT Codex translated the brief, wrote application code, tests, styling and documentation, ran local checks and corrected the bucket schema after inspecting the challenge screenshot. The optional runtime model generates commentary and classifies chat and questions. The participant must review and explain the code before submission.
