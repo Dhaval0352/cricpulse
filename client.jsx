@@ -646,6 +646,7 @@ function Prediction({
                 aria-pressed={active === bucket}
                 onClick={() => choose({ key, bucket })}
               >
+                {active === bucket && <Check aria-hidden="true" />}
                 {bucket.replace("-", "–")}
               </button>
             ))}

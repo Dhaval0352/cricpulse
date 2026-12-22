@@ -181,7 +181,7 @@ main {
 }
 .hero {
   border-radius: 19px;
-  background: #151a23;
+  background: #151a23 url("/stadium.webp") center 47% / cover;
   border: 1px solid #333949;
   overflow: hidden;
   margin-bottom: 20px;
@@ -189,8 +189,7 @@ main {
 .field {
   background:
     linear-gradient(90deg, #080f20fa, #0b1224dc 23%, #0a182a42 60%, #0000),
-    linear-gradient(0deg, #050a196b, transparent 50%),
-    url("/stadium.webp") center 47% / cover;
+    linear-gradient(0deg, #050a1999, transparent 50%);
   padding: 26px 34px 25px;
 }
 .matchType,
@@ -206,7 +205,7 @@ th {
 .live {
   display: inline-flex;
   align-items: center;
-  background: #fd3f52;
+  background: #ca233e;
   color: white;
   gap: 6px;
   border-radius: 5px;
@@ -742,7 +741,6 @@ footer {
   }
   .field {
     padding: 16px 17px;
-    background-position: 62% 45%;
   }
   .teams {
     font-size: 18px;
@@ -1512,4 +1510,189 @@ nav.dock {
     gap: 4px;
     font-size: 11px;
   }
+}
+/* Keep the live grid light. Blur only surfaces that overlap other content. */
+body {
+  background:
+    radial-gradient(ellipse 65% 480px at 6% 120px, #1b304b99, transparent),
+    radial-gradient(ellipse 52% 540px at 98% 460px, #b34f251e, transparent),
+    #0b0e14;
+  min-height: 100vh;
+}
+:root {
+  --line: #ffffff1c;
+  --muted: #b0b9c9;
+}
+header {
+  background: #11151de8;
+}
+.ticker {
+  background: #e0ecff08;
+}
+.hero,
+.login,
+.accountHead {
+  border-color: #ffffff38;
+  box-shadow: 0 14px 36px #0306112e;
+}
+.strip {
+  background: #111b2b;
+  border-top: 1px solid #ffffff36;
+}
+article,
+.link,
+.login,
+.getApp {
+  background: linear-gradient(125deg, #ffffff08, transparent 58%), #151923e6;
+  border-color: #ffffff20;
+  box-shadow:
+    inset 0 1px #ffffff08,
+    0 8px 22px #0002;
+}
+.prediction,
+.getApp {
+  background:
+    radial-gradient(ellipse 95% 82% at 100% 0, #ff844d19, transparent),
+    linear-gradient(130deg, #222733ed, #151923e6);
+}
+.pts {
+  color: #ffbc97;
+  border: 1px solid #ff99662b;
+}
+.choices button,
+.demoControls button {
+  background: linear-gradient(#ffffff11, #ffffff05);
+  border-color: #ffffff33;
+}
+.choices button[aria-pressed="true"] {
+  background: #ff824d20;
+  border-color: var(--accent);
+}
+.choices button svg {
+  width: 15px;
+}
+.action,
+.primary:not(:disabled) {
+  background: linear-gradient(110deg, #ff985e, #ff804a);
+  box-shadow: inset 0 1px #ffffff4d;
+}
+.action:hover:not(:disabled),
+.primary:hover:not(:disabled) {
+  background: #ffae7d;
+}
+input,
+select {
+  border-color: #697588;
+}
+:focus-visible {
+  outline: 3px solid #91d8ff;
+  outline-offset: 2px;
+}
+.filters button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px #ff99666b;
+}
+@supports (
+  (backdrop-filter: blur(10px)) or (-webkit-backdrop-filter: blur(10px))
+) {
+  .strip,
+  nav.dock,
+  .drawer,
+  .poster button,
+  .access {
+    -webkit-backdrop-filter: blur(18px) saturate(135%);
+    backdrop-filter: blur(18px) saturate(135%);
+  }
+  .strip {
+    background: linear-gradient(100deg, #111a2ce8, #0d182a9e);
+  }
+  nav.dock,
+  .drawer {
+    background: linear-gradient(140deg, #232c3ae6, #0d101af0);
+  }
+}
+.access {
+  display: inline-flex;
+  border: 1px solid #ffffff42;
+  border-radius: 24px;
+  background: #0a11268c;
+  padding: 7px 12px;
+}
+.dock button[aria-current]:after {
+  display: block;
+  inset: auto calc(50% - 8px) 3px;
+  height: 2px;
+}
+@media (max-width: 760px) {
+  .hero {
+    background-position: 62% 45%;
+  }
+  .field {
+    background:
+      linear-gradient(90deg, #061127ef, #07152bb5 45%, #0718310a),
+      linear-gradient(0deg, #030e2299, transparent);
+  }
+  .login .poster {
+    height: 174px;
+    padding: 20px;
+  }
+  .login .credentials {
+    margin-top: -36px;
+    background: linear-gradient(#182130ef, #141923 145px);
+    border-radius: 24px 24px 0 0;
+    border-top: 1px solid #ffffff3d;
+    position: relative;
+  }
+  .credentials .logo {
+    font-size: 28px;
+  }
+  .credentials .logo i {
+    width: 34px;
+  }
+  .filters button,
+  .actions button,
+  .drawer button,
+  .avatar {
+    min-height: 40px;
+  }
+  input,
+  select {
+    font-size: 16px;
+  }
+  .appShell + main {
+    scroll-padding-bottom: 110px;
+  }
+  .choices button {
+    gap: 4px;
+  }
+}
+@media (max-width: 360px) {
+  .choices button {
+    font-size: 15px;
+  }
+  .choices button svg {
+    width: 12px;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .strip,
+  nav.dock,
+  .drawer,
+  .poster button,
+  .access {
+    background: #171f2c;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+.choices button:hover:not(:disabled):not([aria-pressed="true"]) {
+  color: #fff;
+  background: #ffffff12;
+  border-color: #828b9b;
+}
+.appShell .avatar {
+  width: 40px;
+  height: 40px;
+}
+.hero {
+  background-clip: padding-box;
 }
