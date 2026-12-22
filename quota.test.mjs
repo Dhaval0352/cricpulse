@@ -81,3 +81,10 @@ test("the simulator can draw a no-ball and it does not advance legal balls", (t)
   assert.equal(b.legal, 0);
   assert.equal(b.runs, 1);
 });
+test("unsupported commentary details never enter the cache", async () => {
+  const db = new DatabaseSync(":memory:");
+  quota(db);
+  assert.equal(await commentator(db, async () => "Clean bowled!")("W"), null);
+  assert.equal(await commentator(db, async () => "Out!")("W"), "Out!");
+  db.close();
+});

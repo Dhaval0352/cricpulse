@@ -1,7 +1,7 @@
 import { extraAnswer, recap } from "./engine.mjs";
 import { createServer } from "node:http";
 import { history } from "./history.mjs";
-import { quota, commentator } from "./quota.mjs";
+import { quota, commentator, phrases } from "./quota.mjs";
 import express from "express";
 import helmet from "helmet";
 import { DatabaseSync } from "node:sqlite";
@@ -43,6 +43,26 @@ function broadcast(x) {
   for (const c of hub.clients) if (c.valid) send(c, x);
 }
 const log = history(db);
+// Retain original rows but suppress old, unverified commentary during replay.
+const readPage = log.page;
+log.page = (...args) =>
+  readPage(...args).map((b) => {
+    if (
+      b.commentary &&
+      !phrases[b.event]?.some((line) => b.commentary === formatLine(b, line))
+    )
+      b.commentary = null;
+    return b;
+  });
+function formatLine(b, line) {
+  const detail =
+    b.event === "W"
+      ? b.batter + " departs for " + b.bat[b.batter]
+      : ["Wd", "Nb"].includes(b.event)
+        ? "Another delivery to come"
+        : b.batter + " on " + b.bat[b.batter];
+  return line + " " + detail + " · " + b.runs + "/" + b.wickets;
+}
 let last = log.latest();
 let deliveries = [];
 for (let n = last?.seq || 0; n > 0;) {
@@ -170,8 +190,9 @@ function tick() {
   }
   if (b.complete || b.end)
     broadcast({ type: "leaderboard", leaders: leaders() });
-  comment(b.event).then((commentary) => {
-    if (!commentary) return;
+  comment(b.event).then((line) => {
+    if (!line) return;
+    const commentary = formatLine(b, line);
     b.commentary = commentary;
     log.annotate(b.seq, commentary);
     broadcast({ type: "commentary", seq: b.seq, commentary });
@@ -377,6 +398,7 @@ app.post(root + "chat", async (r, s) => {
     if (!result) return fail(s, 503, "Moderation unavailable");
     if (result !== "SAFE") return fail(s, 422, "Message blocked");
   }
+  if (r.query.preview === "1") return s.json({ allowed: true, ai: enabled });
   const time = Date.now(),
     msg = {
       type: "chat",

@@ -139,7 +139,7 @@ test(
       }
       const content =
         typeof input === "object"
-          ? "Sample line."
+          ? input.options?.[0] || "012"
           : input === "reject"
             ? "BLOCK"
             : input === "invent"
@@ -168,9 +168,17 @@ test(
       (await req(p + "ask", { question: "tell me the score" }, token)).answer,
       /after/,
     );
+    const line = (await req(p + "balls?since=" + (b.seq - 1))).balls[0]
+      .commentary;
+    assert.ok(line.endsWith(" · " + b.runs + "/" + b.wickets));
     assert.equal(
-      (await req(p + "balls?since=" + (b.seq - 1))).balls[0].commentary,
-      "Sample line.",
+      (await req(p + "chat?preview=1", { text: "test preview" }, token))
+        .allowed,
+      true,
+    );
+    assert.equal(
+      (await req("matches")).chat.some((m) => m.text === "test preview"),
+      false,
     );
     await req(p + "chat", { text: "limit" }, token, 503);
     const before = calls;

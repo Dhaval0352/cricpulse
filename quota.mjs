@@ -19,19 +19,33 @@ export function quota(db) {
     return true;
   };
 }
+// Each phrase is valid even when replayed in a different over.
+export const phrases = {
+  W: ["Wicket!", "Out!", "A wicket falls."],
+  Wd: ["Wide!", "One extra for a wide."],
+  Nb: ["No ball!", "One extra for a no-ball."],
+  0: ["Dot ball.", "No run.", "No change to the score."],
+  1: ["Single.", "One run.", "A single added."],
+  2: ["Two runs.", "A pair of runs."],
+  4: ["Four!", "A boundary for four."],
+  6: ["Six!", "Six runs!", "Over the rope for six!"],
+};
 export function commentator(db, ai) {
   const pending = new Map();
   return async (event) => {
-    const key = String(event);
+    const key = "verified:" + event;
+    const options = phrases[event];
+    if (!options) return null;
     const hit = db.prepare("SELECT line FROM ai_lines WHERE event=?").get(key);
     if (hit) return hit.line;
     if (pending.has(key)) return pending.get(key);
     const task = ai(
-      "Write one short cricket commentary line for the supplied event only. W is wicket, Wd wide, Nb no-ball, numbers are runs off the bat. No names, match totals, field positions or invented shot details.",
-      { event },
+      "Compose a cricket commentary opening for this event. Return exactly one of the supplied valid phrases, verbatim, without quotes. The server adds the verified batter and score.",
+      { event, options },
       "comment",
     )
       .then((line) => {
+        if (!options.includes(line)) return null;
         if (line)
           db.prepare("INSERT OR REPLACE INTO ai_lines VALUES(?,?)").run(
             key,

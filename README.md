@@ -1,5 +1,7 @@
 # CricPulse | Every Ball. Every Beat.
 
+[Open the live simulator](https://cricpulse.de.deplexo.com/)
+
 A mobile-first entry for Krikbuzz Live. Follow a simulated T20 innings, predict the next over, chat with fans and query the scoreboard. Scores are synthetic. No external cricket feed is required.
 
 ## Run locally
@@ -48,3 +50,5 @@ The server saves the latest completed innings summary in SQLite and sends it via
 On supported browsers the microphone in Ask AI uses browser speech recognition in Indian English. The browser may send audio to its recognition provider. Review the transcript before sending. Typing remains available if microphone access fails.
 
 Codex added the recap, voice input, no-ball regression test and release checks. Run node build.mjs preview.html --phone for the standalone mobile demo.
+
+Gemini chooses an event-specific opening from a restricted set. The server attaches recorded player and score details per ball, rejecting unsupported wording. This avoids invented dismissal types, shot direction and over timing. Add `?preview=1` to the authenticated chat POST to check moderation without saving or broadcasting a message. Rate limits still apply.
