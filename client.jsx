@@ -1,8 +1,9 @@
 import { Account, Login } from "./account.jsx";
-import { extraAnswer } from "./engine.mjs";
+import { extraAnswer, recap } from "./engine.mjs";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  Mic,
   Menu,
   LogOut,
   Users,
@@ -715,7 +716,54 @@ function Ranks({ leaders, auth }) {
     </article>
   );
 }
+function Voice({ ask, notify }) {
+  const recognition = useRef(null);
+  const [active, setActive] = useState(false);
+  useEffect(
+    () => () => {
+      const r = recognition.current;
+      if (r) {
+        r.onresult = r.onerror = r.onend = null;
+        r.abort();
+      }
+    },
+    [],
+  );
+  const API = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!API) return null;
+  function start() {
+    if (active) {
+      recognition.current?.stop();
+      return;
+    }
+    try {
+      const r = new API();
+      recognition.current = r;
+      r.lang = "en-IN";
+      r.onresult = (e) => ask(e.results[0][0].transcript.slice(0, 300));
+      r.onerror = () =>
+        notify("Voice unavailable. Type your question instead.");
+      r.onend = () => setActive(false);
+      r.start();
+      setActive(true);
+    } catch {
+      notify("Voice unavailable. Type your question instead.");
+    }
+  }
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      aria-label={active ? "Stop listening" : "Dictate question"}
+      onClick={start}
+      className="voice"
+    >
+      <Mic />
+    </button>
+  );
+}
 function App() {
+  const [summary, setSummary] = useState(null);
   const [step, advance] = useState(0),
     [page, setPage] = useState(0),
     [balls, B] = useState(() => (demo ? sample() : [])),
@@ -792,6 +840,7 @@ function App() {
         const m = await request("matches");
         if (disposed) return;
         M(m.ai);
+        setSummary(m.summary);
         C(m.chat);
         L(m.leaders);
         if (!seq || m.recent[0].seq < seq) {
@@ -826,6 +875,7 @@ function App() {
             seq = x.seq;
             B((a) => (a.at(-1)?.inning === x.inning ? [...a, x] : [x]));
           }
+          if (x.type === "summary") setSummary(x.summary);
           if (x.type === "chat") C((a) => [...a, x].slice(-40));
           if (x.type === "leaderboard") {
             L(x.leaders);
@@ -853,6 +903,7 @@ function App() {
     if (!demo) return;
     const nextBall = () => {
       const x = bowl(b);
+      if (x.end) setSummary(recap([...balls, x]));
       B((a) => (b.end ? [x] : [...a, x]));
       if (x.complete || x.end) {
         let total = mine.total;
@@ -1279,6 +1330,23 @@ function App() {
               </div>
               <aside className="stack">
                 <Prediction {...prediction} short />
+                {summary && (
+                  <article>
+                    <small>
+                      {summary.ai ? "AI picks" : "Highlights"} · Innings{" "}
+                      {summary.inning}
+                    </small>
+                    <h2>
+                      {summary.inning % 2 ? "India" : "Australia"} finished on{" "}
+                      {summary.score}
+                    </h2>
+                    <ul>
+                      {summary.lines.map((line) => (
+                        <li key={line}>{line}</li>
+                      ))}
+                    </ul>
+                  </article>
+                )}
                 <Ranks leaders={leaders.slice(0, 5)} auth={auth} />
                 <button className="link" onClick={() => go(4)}>
                   <Sparkles />
@@ -1433,6 +1501,7 @@ function App() {
                         required
                       />
                     )}
+                    {page === 4 && <Voice ask={ask} notify={N} />}
                     <button
                       className="primary"
                       type="button"

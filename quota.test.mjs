@@ -55,3 +55,29 @@ test("closing and reopening a disk database retains usage", (t) => {
   assert.equal(quota(db)("chat", 100), false);
   db.close();
 });
+
+import { recap, bowl } from "./engine.mjs";
+test("recap accepts only three distinct recorded facts and caps the model budget", () => {
+  const balls = [];
+  for (let i = 0; i < 10; i++) balls.push(bowl(balls.at(-1), "W"));
+  assert.equal(recap(balls.slice(0, 9)), null);
+  const result = recap(balls, "430");
+  assert.equal(result.ai, true);
+  assert.equal(result.lines.length, 3);
+  assert.equal(result.score, "0/10");
+  for (const bad of ["000", "555", "invented", null])
+    assert.equal(recap(balls, bad).ai, false);
+  const db = new DatabaseSync(":memory:"),
+    admit = quota(db);
+  for (let i = 0; i < 30; i++) assert.ok(admit("summary", i * 61000));
+  assert.equal(admit("summary", 31 * 61000), false);
+  db.close();
+});
+
+test("the simulator can draw a no-ball and it does not advance legal balls", (t) => {
+  t.mock.method(Math, "random", () => 0.9999);
+  const b = bowl(null);
+  assert.equal(b.event, "Nb");
+  assert.equal(b.legal, 0);
+  assert.equal(b.runs, 1);
+});

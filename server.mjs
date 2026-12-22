@@ -1,4 +1,4 @@
-import { extraAnswer } from "./engine.mjs";
+import { extraAnswer, recap } from "./engine.mjs";
 import { createServer } from "node:http";
 import { history } from "./history.mjs";
 import { quota, commentator } from "./quota.mjs";
@@ -112,6 +112,17 @@ const leaders = () =>
   sql(
     "SELECT uid,name,sum(score) points FROM picks JOIN users ON users.id=uid WHERE score IS NOT NULL GROUP BY uid ORDER BY points DESC,uid LIMIT 50",
   ).all();
+db.exec("CREATE TABLE IF NOT EXISTS recap(id INTEGER PRIMARY KEY, data TEXT)");
+let summary = JSON.parse(
+  sql("SELECT data FROM recap WHERE id=1").get()?.data || "null",
+);
+function publishSummary(value) {
+  if (!value || summary?.inning > value.inning) return;
+  const { facts, ...result } = value;
+  summary = result;
+  sql("INSERT OR REPLACE INTO recap VALUES(1,?)").run(JSON.stringify(result));
+  broadcast({ type: "summary", summary });
+}
 function tick() {
   const b = bowl(last);
   db.exec("BEGIN IMMEDIATE");
@@ -144,6 +155,19 @@ function tick() {
   deliveries.push(b);
   last = b;
   broadcast(b);
+  if (b.end) {
+    const innings = deliveries.slice(),
+      result = recap(innings);
+    publishSummary(result);
+    if (enabled)
+      ai(
+        "Select the three most notable cricket facts. Return only three distinct zero-based indices as digits without spaces, e.g. 012.",
+        result.facts,
+        "summary",
+      ).then((choice) => {
+        if (choice) publishSummary(recap(innings, choice));
+      });
+  }
   if (b.complete || b.end)
     broadcast({ type: "leaderboard", leaders: leaders() });
   comment(b.event).then((commentary) => {
@@ -238,6 +262,7 @@ app.get("/api/matches", (r, s) =>
     matches: [{ id: "demo", ball: last }],
     buckets,
     ai: enabled,
+    summary,
     deliveries,
     chat: sql("SELECT * FROM chat ORDER BY id DESC LIMIT 30").all().reverse(),
     recent: log.page(Math.max(0, last.seq - 30), 30).reverse(),

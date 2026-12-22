@@ -13,6 +13,7 @@ export function quota(db) {
       (own.length >= 50 || recent.filter((r) => r.kind === kind).length >= 5)
     )
       return false;
+    if (kind === "summary" && own.length >= 30) return false;
     if (kind === "ask" && own.length >= 100) return false;
     db.prepare("INSERT INTO ai_calls VALUES(?,?)").run(now, kind);
     return true;

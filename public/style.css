@@ -1696,3 +1696,12 @@ select {
 .hero {
   background-clip: padding-box;
 }
+.voice {
+  min-width: 40px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+.voice[aria-pressed="true"] {
+  background: var(--accent);
+  color: #101115;
+}

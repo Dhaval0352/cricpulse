@@ -3,11 +3,10 @@ export const points = (pick, runs) =>
   [10, 3][
     Math.abs(buckets.indexOf(pick) - (runs <= 5 ? 0 : runs <= 10 ? 1 : 2))
   ] ?? 0;
+const outcomes = [0, 0, 1, 1, 1, 2, 4, 4, 6, "W", "Wd", "Nb"];
 export function bowl(
   prev,
-  event = [0, 0, 1, 1, 1, 2, 4, 4, 6, "W", "Wd", "Nb"][
-    Math.floor(Math.random() * 11)
-  ],
+  event = outcomes[Math.floor(Math.random() * outcomes.length)],
 ) {
   const fresh = !prev || prev.end;
   const s = fresh
@@ -130,4 +129,36 @@ export function extraAnswer(q, balls) {
       n
     );
   }
+}
+
+export function recap(balls, selection = "") {
+  const b = balls.at(-1);
+  if (!b?.end) return null;
+  const top = Math.max(...Object.values(b.bat));
+  const best = balls
+    .filter((x) => x.complete || x.end)
+    .sort((a, b) => b.overRuns - a.overRuns)[0];
+  const facts = [
+    Object.keys(b.bat)
+      .filter((k) => b.bat[k] === top)
+      .join(", ") +
+      " led with " +
+      top +
+      " runs.",
+    "Over " + best.over + " yielded " + best.overRuns + " runs.",
+    balls.filter((x) => x.event === 4).length +
+      " fours and " +
+      balls.filter((x) => x.event === 6).length +
+      " sixes.",
+    balls.filter((x) => x.event === 0).length + " dot balls.",
+    balls.filter((x) => ["Wd", "Nb"].includes(x.event)).length + " extras.",
+  ];
+  const ai = /^[0-4]{3}$/.test(selection) && new Set(selection).size === 3;
+  return {
+    inning: b.inning,
+    score: b.runs + "/" + b.wickets,
+    ai,
+    lines: [...(ai ? selection : "012")].map((i) => facts[i]),
+    facts,
+  };
 }
