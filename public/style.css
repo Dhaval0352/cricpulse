@@ -1867,11 +1867,6 @@ button.primary:hover:not(:disabled) {
 footer:not(.aboutSite) .supportLinks {
   justify-content: center;
 }
-.drawer .supportLinks {
-  padding: 0 10px;
-  border-block: 1px solid var(--line);
-  margin-bottom: 12px;
-}
 .supportPage .layout {
   margin-top: 20px;
 }

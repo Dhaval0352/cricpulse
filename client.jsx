@@ -1583,23 +1583,27 @@ function App() {
               </button>
             </div>
             <div className="routes">
-              {[...tabs, ["Commentary", Activity], ["Squads", Users]].map(
-                ([title, Icon], i) => {
-                  const dest = [0, 1, 2, 3, 4, 8, 7][i];
-                  return (
-                    <button
-                      key={title}
-                      aria-current={page === dest ? "page" : undefined}
-                      onClick={() => go(dest)}
-                    >
-                      <Icon />
-                      {title}
-                    </button>
-                  );
-                },
-              )}
+              {[
+                ...(auth ? [["My dashboard", ChartNoAxesColumn, 5]] : []),
+                ...tabs.map(([title, Icon], i) => [title, Icon, i]),
+                ["Commentary", Activity, 8],
+                ["Squads", Users, 7],
+                ...(auth ? [["Profile", UserRound, 6]] : []),
+                ["Help", CircleHelp, 9],
+                ["Contact us", MessageSquareText, 10],
+              ].map(([title, Icon, dest]) => {
+                return (
+                  <button
+                    key={title}
+                    aria-current={page === dest ? "page" : undefined}
+                    onClick={() => go(dest)}
+                  >
+                    <Icon />
+                    {title}
+                  </button>
+                );
+              })}
             </div>
-            <SupportLinks go={go} />
             {website && !auth && (
               <button
                 className="action"
@@ -1614,22 +1618,10 @@ function App() {
               </button>
             )}
             {auth && (
-              <>
-                {website && (
-                  <button onClick={() => go(6)}>
-                    <UserRound />
-                    Profile
-                  </button>
-                )}
-                <button onClick={() => go(5)}>
-                  <ChartNoAxesColumn />
-                  My dashboard
-                </button>
-                <button className="exitFan" onClick={logout} disabled={busy}>
-                  <LogOut />
-                  Sign out
-                </button>
-              </>
+              <button className="exitFan" onClick={logout} disabled={busy}>
+                <LogOut />
+                Sign out
+              </button>
             )}
           </dialog>
         )}
