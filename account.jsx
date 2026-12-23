@@ -161,7 +161,7 @@ export function Account({
           </button>
         )}
       </div>
-      <div className="layout">
+      <div className={profile ? "layout" : "layout fanBoard"}>
         {profile ? (
           <article>
             <h2>Profile settings</h2>
@@ -205,52 +205,32 @@ export function Account({
             </form>
           </article>
         ) : (
-          <div className="stack">
-            <article>
-              <h2>
-                <Trophy />
-                My dashboard
-              </h2>
-              <div className="numbers">
-                {[
-                  ["Points", mine.total],
-                  ["Top 50 rank", rank < 0 ? "—" : "#" + (rank + 1)],
-                  [
-                    "Exact picks",
-                    done.filter((x) => x.score === 10).length +
-                      "/" +
-                      done.length,
-                  ],
-                ].map(([k, v]) => (
-                  <div key={k}>
-                    <small>{k}</small>
-                    <strong>{v}</strong>
-                  </div>
-                ))}
-              </div>
-              <p>
-                Exact picks count settled results in your latest 20 predictions.
-              </p>
-            </article>
-            <article>
-              <h2>
-                <Target />
-                Recent predictions
-              </h2>
-              {children}
-              {!mine.picks.length && (
-                <p>
-                  Your first pick will appear here. Choose a range before the
-                  over starts.
-                </p>
-              )}
-              <button className="more" onClick={() => go(2)}>
-                Open predictions <ArrowRight />
-              </button>
-            </article>
-          </div>
+          <article>
+            <h2>
+              <Trophy />
+              My dashboard
+            </h2>
+            <div className="numbers">
+              {[
+                ["Points", mine.total],
+                ["Top 50 rank", rank < 0 ? "—" : "#" + (rank + 1)],
+                [
+                  "Exact picks",
+                  done.filter((x) => x.score === 10).length + "/" + done.length,
+                ],
+              ].map(([k, v]) => (
+                <div key={k}>
+                  <small>{k}</small>
+                  <strong>{v}</strong>
+                </div>
+              ))}
+            </div>
+            <p>
+              Exact picks count settled results in your latest 20 predictions.
+            </p>
+          </article>
         )}
-        <div className="stack">
+        <div className="stack matchSummary">
           <article>
             <h2>
               <Radio />
@@ -260,6 +240,20 @@ export function Account({
               {b.inning % 2 ? "India" : "Australia"} {b.runs}/{b.wickets}{" "}
               <small>{b.overs} overs</small>
             </h3>
+            <div className="inningsInfo">
+              <span>
+                Run rate <b>{b.rate}</b>
+              </span>
+              <span>
+                {b.end ? (
+                  "Innings complete"
+                ) : (
+                  <>
+                    <b>{120 - b.legal}</b> balls left
+                  </>
+                )}
+              </span>
+            </div>
             <button className="more" onClick={() => go(0)}>
               Watch live <ArrowRight />
             </button>
@@ -271,6 +265,24 @@ export function Account({
             </button>
           )}
         </div>
+        {!profile && (
+          <article className="pickLog">
+            <h2>
+              <Target />
+              Recent predictions
+            </h2>
+            {children}
+            {!mine.picks.length && (
+              <p>
+                Your first pick will appear here. Choose a range before the over
+                starts.
+              </p>
+            )}
+            <button className="more" onClick={() => go(2)}>
+              Open predictions <ArrowRight />
+            </button>
+          </article>
+        )}
       </div>
     </>
   );
