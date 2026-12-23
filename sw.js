@@ -1,8 +1,8 @@
-const version = "pulse-shell-12";
+const version = "pulse-shell-__BUILD__";
 const urls = [
   "/",
-  "/style.css",
-  "/app.js",
+  "/style.css?v=__BUILD__",
+  "/app.js?v=__BUILD__",
   "/pulse.svg",
   "/inter.woff2",
   "/sport.woff2",
@@ -40,8 +40,14 @@ self.addEventListener("fetch", (e) => {
   if (
     e.request.method !== "GET" ||
     url.origin !== location.origin ||
-    !urls.includes(url.pathname)
+    (!urls.includes(url.pathname + url.search) && url.pathname !== "/")
   )
     return;
-  e.respondWith(fetch(e.request).catch(() => caches.match(url.pathname)));
+  e.respondWith(
+    fetch(e.request).catch(() =>
+      caches
+        .open(version)
+        .then((cache) => cache.match(url.pathname === "/" ? "/" : e.request)),
+    ),
+  );
 });

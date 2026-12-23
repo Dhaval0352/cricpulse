@@ -4,3 +4,6 @@
 !client.jsx
 !*.mjs
 !account.jsx
+
+!index.html
+!sw.js

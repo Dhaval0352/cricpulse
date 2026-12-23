@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { build } from "esbuild";
 import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
 const demo = process.argv[2];
@@ -38,8 +39,20 @@ const bundle = await build({
   write: false,
 });
 const js = bundle.outputFiles[0].text;
-if (!demo) writeFileSync("public/app.js", js);
-else {
+if (!demo) {
+  const html = readFileSync("index.html", "utf8");
+  const worker = readFileSync("sw.js", "utf8");
+  const version = createHash("sha256")
+    .update(js)
+    .update(readFileSync("public/style.css"))
+    .update(html)
+    .update(worker)
+    .digest("hex")
+    .slice(0, 16);
+  writeFileSync("public/app.js", js);
+  writeFileSync("public/index.html", html.replaceAll("__BUILD__", version));
+  writeFileSync("public/sw.js", worker.replaceAll("__BUILD__", version));
+} else {
   const inline = (name) =>
     "data:" +
     { woff2: "font/woff2", svg: "image/svg+xml", webp: "image/webp" }[
