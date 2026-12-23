@@ -12,6 +12,7 @@ import {
   Target,
   MessagesSquare,
   Sparkles,
+  ArrowLeft,
   ArrowRight,
   Activity,
   Trophy,
@@ -226,12 +227,12 @@ function PulseBar({ b, go, page, status }) {
     </div>
   );
 }
-function Squads({ b, figures, go }) {
+function Squads({ b, figures, go, back }) {
   const [query, set] = useState("");
   return (
     <section>
       <div className="heading rosterHead">
-        <h1>Match squads</h1>
+        <PageTitle back={back}>Match squads</PageTitle>
         <input
           type="search"
           aria-label="Search players"
@@ -771,6 +772,22 @@ function mergeMessage(list, msg) {
   if (list.some((x) => x.id === msg.id)) return list;
   return [...list, msg].sort((a, b) => a.id - b.id).slice(-40);
 }
+function PageTitle({ back, children }) {
+  return (
+    <div className="pageTitle">
+      <button
+        type="button"
+        className="pageBack"
+        aria-label="Go back"
+        title="Go back"
+        onClick={back}
+      >
+        <ArrowLeft aria-hidden="true" />
+      </button>
+      <h1>{children}</h1>
+    </div>
+  );
+}
 function App() {
   const [summary, setSummary] = useState(null);
   const [step, advance] = useState(0),
@@ -816,14 +833,57 @@ function App() {
         .finally(() => setReady(true));
   }, []);
   const drawer = useRef(null);
+  const navigationId = useRef(null);
+  useEffect(() => {
+    navigationId.current = Date.now();
+    history.replaceState(
+      { pulse: navigationId.current, index: 0, page: 0 },
+      "",
+    );
+    function restore(event) {
+      const state = event.state;
+      drawer.current?.close();
+      F("");
+      E("");
+      setPage(state?.pulse === navigationId.current ? state.page : 0);
+    }
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, []);
   function go(i) {
     drawer.current?.close();
-    setPage(i);
+    if (i !== page) {
+      const index =
+        history.state?.pulse === navigationId.current ? history.state.index : 0;
+      history.pushState(
+        { pulse: navigationId.current, index: index + 1, page: i },
+        "",
+      );
+      setPage(i);
+    }
     window.scrollTo(0, 0);
   }
+  function back() {
+    if (
+      history.state?.pulse === navigationId.current &&
+      history.state.index > 0
+    )
+      history.back();
+    else go(0);
+  }
   const sessionEpoch = useRef(0);
-  function clearSession() {
+  function clearSession(destination = page === 5 || page === 6 ? 0 : page) {
     sessionEpoch.current++;
+    setPage(destination);
+    navigationId.current++;
+    history.replaceState(
+      {
+        pulse: navigationId.current,
+        index: 0,
+        page: destination,
+      },
+      "",
+    );
     latest.current++;
     A(null);
     P(empty);
@@ -1064,13 +1124,13 @@ function App() {
     drawer.current?.close();
     run(async () => {
       if (!demo) await request("auth/logout", {});
-      clearSession();
+      clearSession(0);
       N("Signed out");
       if (demo) {
         L([]);
         C([]);
       }
-      go(0);
+      window.scrollTo(0, 0);
     });
   }
   function sendMessage(container) {
@@ -1311,9 +1371,16 @@ function App() {
         />
       </header>
       <main>
+        {(page === 5 || page === 6) && (
+          <div className="sub">
+            <PageTitle back={back}>
+              {page === 5 ? "Dashboard" : "Profile"}
+            </PageTitle>
+          </div>
+        )}
         {page === 8 ? (
           <section>
-            <h1>Commentary</h1>
+            <PageTitle back={back}>Commentary</PageTitle>
             <p>
               {demo || !ai
                 ? "Based on simulated deliveries"
@@ -1323,7 +1390,7 @@ function App() {
             <Feed balls={balls} />
           </section>
         ) : page === 7 ? (
-          <Squads {...{ b, figures, go }} />
+          <Squads {...{ b, figures, go, back }} />
         ) : page >= 5 && auth ? (
           <Account
             {...{
@@ -1361,7 +1428,7 @@ function App() {
           <Hero {...{ b, balls, online, paused }} />
         ) : (
           <div className="sub">
-            <h1>{tabs[page][0]}</h1>
+            <PageTitle back={back}>{tabs[page][0]}</PageTitle>
           </div>
         )}
         <div className={"layout page" + page}>

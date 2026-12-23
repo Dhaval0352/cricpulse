@@ -20,6 +20,17 @@ with sync_playwright() as p:
             t.locator(".routes").get_by_role("button",name=name,exact=True).click()
         else:
             t.locator("nav").get_by_role("button",name=name,exact=True).click()
+    navigate("Predict")
+    navigate("Ask AI")
+    click("Go back")
+    t.wait_for_selector('.pageTitle h1:text-is("Predict")')
+    t.go_back()
+    t.wait_for_selector(".score")
+    assert not t.locator(".pageBack").count()
+    t.go_forward()
+    t.wait_for_selector('.pageTitle h1:text-is("Predict")')
+    click("Go back")
+    t.wait_for_selector(".score")
     for w in [360,390,768,1024,1440,1920]:
         t.set_viewport_size({"width":w,"height":900})
         for tab in ["Match","Scorecard","Predict","Fan chat","Ask AI"]:

@@ -1784,3 +1784,24 @@ select {
 .appShell {
   padding-top: env(safe-area-inset-top);
 }
+.pageTitle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pageTitle button.pageBack {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: #ffffff0a;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  color: var(--accent);
+}
+.pageTitle button.pageBack:hover {
+  background: #ff824521;
+}
+.pageBack svg {
+  width: 21px;
+  height: 21px;
+}
