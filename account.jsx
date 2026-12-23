@@ -4,11 +4,9 @@ import {
   ArrowLeft,
   Eye,
   EyeOff,
-  LogOut,
   Target,
   Trophy,
   UserRound,
-  Radio,
 } from "lucide-react";
 export function Login({ mode, open, submit, busy, error, demo, app }) {
   const [visible, show] = useState(false);
@@ -130,9 +128,8 @@ export function Account({
   user,
   mine,
   leaders,
-  b,
   go,
-  logout,
+  installed,
   save,
   busy,
   verify,
@@ -155,14 +152,14 @@ export function Account({
             <h1>{user.name}</h1>
           </div>
         </div>
-        {logout && (
+        {installed && (
           <button className="action" onClick={() => go(profile ? 5 : 6)}>
             <UserRound />
             {profile ? "Dashboard" : "Edit profile"}
           </button>
         )}
       </div>
-      <div className={profile ? "layout" : "layout fanBoard"}>
+      <div className={profile ? "layout profileForm" : "layout fanBoard"}>
         {profile ? (
           <article>
             <h2>Profile settings</h2>
@@ -272,41 +269,6 @@ export function Account({
             </p>
           </article>
         )}
-        <div className="stack matchSummary">
-          <article>
-            <h2>
-              <Radio />
-              Match centre
-            </h2>
-            <h3>
-              {b.inning % 2 ? "India" : "Australia"} {b.runs}/{b.wickets}{" "}
-              <small>{b.overs} overs</small>
-            </h3>
-            <div className="inningsInfo">
-              <span>
-                Run rate <b>{b.rate}</b>
-              </span>
-              <span>
-                {b.end ? (
-                  "Innings complete"
-                ) : (
-                  <>
-                    <b>{120 - b.legal}</b> balls left
-                  </>
-                )}
-              </span>
-            </div>
-            <button className="more" onClick={() => go(0)}>
-              Watch live <ArrowRight />
-            </button>
-          </article>
-          {logout && (
-            <button className="exitFan" onClick={logout} disabled={busy}>
-              <LogOut />
-              Sign out
-            </button>
-          )}
-        </div>
         {!profile && (
           <article className="pickLog">
             <h2>

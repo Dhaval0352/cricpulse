@@ -1625,12 +1625,14 @@ function App() {
             )}
           </dialog>
         )}
-        <PulseBar
-          {...{ b, go, page }}
-          status={
-            !online ? "Offline" : paused ? "Paused" : demo ? "Demo" : "Live"
-          }
-        />
+        {page !== 5 && page !== 6 && (
+          <PulseBar
+            {...{ b, go, page }}
+            status={
+              !online ? "Offline" : paused ? "Paused" : demo ? "Demo" : "Live"
+            }
+          />
+        )}
       </header>
       <main key={page} className="matchView">
         {(page === 5 || page === 6) && (
@@ -1667,9 +1669,8 @@ function App() {
               user: auth.user,
               mine,
               leaders,
-              b,
               go,
-              logout: website ? null : logout,
+              installed: !website,
               save,
               busy,
               verify: (code) =>
@@ -1989,6 +1990,12 @@ function App() {
               : ai
                 ? "· AI configured"
                 : "· Basic mode"}
+            {auth && (page === 5 || page === 6) && (
+              <button className="exitFan" onClick={logout} disabled={busy}>
+                <LogOut />
+                Sign out
+              </button>
+            )}
           </footer>
         )}
       </main>
