@@ -42,18 +42,20 @@ function send(c, x) {
 function broadcast(x) {
   for (const c of hub.clients) if (c.valid) send(c, x);
 }
-const log = history(db);
+const store = history(db);
 // Retain original rows but suppress old, unverified commentary during replay.
-const readPage = log.page;
-log.page = (...args) =>
-  readPage(...args).map((b) => {
-    if (
-      b.commentary &&
-      !phrases[b.event]?.some((line) => b.commentary === formatLine(b, line))
-    )
-      b.commentary = null;
-    return b;
-  });
+const log = {
+  ...store,
+  page: (...args) =>
+    store.page(...args).map((b) => {
+      if (
+        b.commentary &&
+        !phrases[b.event]?.some((line) => b.commentary === formatLine(b, line))
+      )
+        b.commentary = null;
+      return b;
+    }),
+};
 function formatLine(b, line) {
   const detail =
     b.event === "W"
@@ -63,7 +65,8 @@ function formatLine(b, line) {
         : b.batter + " on " + b.bat[b.batter];
   return line + " " + detail + " · " + b.runs + "/" + b.wickets;
 }
-let last = log.latest();
+let last = store.latest();
+if (last) last = log.page(last.seq - 1, 1)[0];
 let deliveries = [];
 for (let n = last?.seq || 0; n > 0;) {
   const rows = log
@@ -87,6 +90,10 @@ hub.on("connection", (c, r) => {
   let cursor = n;
   function pump() {
     if (c.readyState !== 1) return;
+    if (c.bufferedAmount > 500000) {
+      setTimeout(pump, 50);
+      return;
+    }
     const rows = log.page(cursor);
     for (const row of rows) {
       send(c, row);
@@ -265,7 +272,8 @@ app.post(["/api/auth/signup", "/api/auth/login"], async (r, s) => {
     id,
     Date.now() + 86400000,
   );
-  if (r.get("x-pulse") === "app")
+  const browserSession = r.get("x-pulse") === "app";
+  if (browserSession)
     s.cookie("pulse", token, {
       path: "/api",
       sameSite: "strict",
@@ -274,7 +282,7 @@ app.post(["/api/auth/signup", "/api/auth/login"], async (r, s) => {
       maxAge: 86400000,
     });
   s.set("Cache-Control", "no-store").json({
-    token,
+    ...(browserSession ? {} : { token }),
     user: { id, email, name: u.name, role, team: u.team },
   });
 });
@@ -285,7 +293,9 @@ app.get("/api/matches", (r, s) =>
     ai: enabled,
     summary,
     deliveries,
-    chat: sql("SELECT * FROM chat ORDER BY id DESC LIMIT 30").all().reverse(),
+    chat: sql("SELECT id,name,text,time FROM chat ORDER BY id DESC LIMIT 30")
+      .all()
+      .reverse(),
     recent: log.page(Math.max(0, last.seq - 30), 30).reverse(),
     leaders: leaders(),
   }),
@@ -314,6 +324,7 @@ app.get(root + "balls", (r, s) => {
 });
 app.get(root + "leaderboard", (r, s) => s.json({ leaderboard: leaders() }));
 app.use("/api", (r, s, next) => {
+  s.set("Cache-Control", "no-store");
   r.key = hash(
     r.get("authorization")?.match(/^Bearer (.+)$/)?.[1] ||
       (r.get("x-pulse") === "app" &&

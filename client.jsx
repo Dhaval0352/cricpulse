@@ -762,6 +762,11 @@ function Voice({ ask, notify }) {
     </button>
   );
 }
+// A chat POST and its WebSocket echo can arrive in either order.
+function mergeMessage(list, msg) {
+  if (list.some((x) => x.id === msg.id)) return list;
+  return [...list, msg].sort((a, b) => a.id - b.id).slice(-40);
+}
 function App() {
   const [summary, setSummary] = useState(null);
   const [step, advance] = useState(0),
@@ -793,13 +798,16 @@ function App() {
   });
   const [ready, setReady] = useState(demo);
   useEffect(() => {
+    const epoch = sessionEpoch.current;
     if (!demo)
       fetch("/api/auth/me", {
         headers: { "X-Pulse": "app" },
         cache: "no-store",
       })
         .then((r) => (r.ok ? r.json() : null))
-        .then(A)
+        .then((session) => {
+          if (epoch === sessionEpoch.current) A(session);
+        })
         .catch(() => {})
         .finally(() => setReady(true));
   }, []);
@@ -809,7 +817,17 @@ function App() {
     setPage(i);
     window.scrollTo(0, 0);
   }
+  const sessionEpoch = useRef(0);
+  function clearSession() {
+    sessionEpoch.current++;
+    latest.current++;
+    A(null);
+    P(empty);
+    ask("");
+    Q("");
+  }
   async function request(path, data) {
+    const epoch = sessionEpoch.current;
     const r = await fetch("/api/" + path, {
       method: data ? "POST" : "GET",
       headers: {
@@ -819,14 +837,20 @@ function App() {
       body: JSON.stringify(data),
       cache: "no-store",
     });
-    const x = await r.json();
+    if (
+      r.status === 401 &&
+      epoch === sessionEpoch.current &&
+      path !== "auth/login" &&
+      path !== "auth/signup"
+    )
+      clearSession();
+    const x = await r.json().catch(() => null);
+    if (!x) throw Error("Server unavailable. Please try again.");
     if (!r.ok) {
-      if (r.status === 401) {
-        A(null);
-        P(empty);
-      }
       throw Error(x.error || "Request failed");
     }
+    if (epoch !== sessionEpoch.current && path !== "matches")
+      throw Error("Session changed. Please retry.");
     return x;
   }
   useEffect(() => {
@@ -841,7 +865,7 @@ function App() {
         if (disposed) return;
         M(m.ai);
         setSummary(m.summary);
-        C(m.chat);
+        C((list) => m.chat.reduce(mergeMessage, list));
         L(m.leaders);
         if (!seq || m.recent[0].seq < seq) {
           B(m.deliveries);
@@ -876,7 +900,7 @@ function App() {
             B((a) => (a.at(-1)?.inning === x.inning ? [...a, x] : [x]));
           }
           if (x.type === "summary") setSummary(x.summary);
-          if (x.type === "chat") C((a) => [...a, x].slice(-40));
+          if (x.type === "chat") C((a) => mergeMessage(a, x));
           if (x.type === "leaderboard") {
             L(x.leaders);
             S((n) => n + 1);
@@ -941,9 +965,10 @@ function App() {
       .then((x) => {
         if (id === latest.current) P(x);
       })
-      .catch(() =>
-        N("Could not refresh your picks. Reconnect or sign in again."),
-      );
+      .catch(() => {
+        if (id === latest.current)
+          N("Could not refresh your picks. Reconnect or sign in again.");
+      });
     return () => {
       latest.current++;
     };
@@ -1004,7 +1029,11 @@ function App() {
         if (mode === "signup" && data.name?.trim())
           guest.current.name = data.name.trim();
         A({ user: { ...guest.current } });
-      } else A(await request("auth/" + mode, data));
+      } else {
+        const loggedIn = await request("auth/" + mode, data);
+        sessionEpoch.current++;
+        A(loggedIn);
+      }
       open("");
       if (!website) go(0);
       else if (page === 0) go(5);
@@ -1030,12 +1059,8 @@ function App() {
     drawer.current?.close();
     run(async () => {
       if (!demo) await request("auth/logout", {});
-      latest.current++;
-      A(null);
-      P(empty);
-      ask("");
+      clearSession();
       N("Signed out");
-      Q("");
       if (demo) {
         L([]);
         C([]);
@@ -1057,7 +1082,10 @@ function App() {
       if (page === 3) {
         if (demo)
           C((a) => [...a, { id: Date.now(), name: "You", text: data.text }]);
-        else await request(root + "chat", data);
+        else {
+          const message = await request(root + "chat", data);
+          C((a) => mergeMessage(a, message));
+        }
         if (field.value.trim() === value) field.value = "";
       } else {
         let top = Math.max(...Object.values(b.bat));
@@ -1087,8 +1115,8 @@ function App() {
               seq: b.seq,
             }
           : await request(root + "ask", data);
-        Q({ ...response, question });
-        ask("");
+        Q({ ...response, question: value });
+        ask((current) => (current.trim() === value ? "" : current));
       }
     });
   }
@@ -1329,7 +1357,11 @@ function App() {
                 <Feed balls={balls} />
               </div>
               <aside className="stack">
-                <Prediction {...prediction} short />
+                <Prediction
+                  key={auth?.user.id ?? "guest"}
+                  {...prediction}
+                  short
+                />
                 {summary && (
                   <article>
                     <small>
@@ -1392,7 +1424,7 @@ function App() {
           {page === 2 && (
             <>
               <div className="stack">
-                <Prediction {...prediction} />
+                <Prediction key={auth?.user.id ?? "guest"} {...prediction} />
                 <article>
                   <h2>
                     <History />

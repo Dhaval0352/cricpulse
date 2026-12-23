@@ -226,3 +226,42 @@ test("Profile changes are scoped to the signed-in fan and logout revokes access"
   await req("auth/logout", {}, a);
   await req("auth/me", undefined, a, 401);
 });
+
+test("browser sessions stay in cookies while API clients keep bearer tokens", async (t) => {
+  const { url, req, fan } = await fixture(t);
+  const credentials = {
+    name: "New fan",
+    email: "newfan@example.org",
+    password: randomUUID(),
+  };
+  const r = await fetch(url + "/api/auth/signup", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Pulse": "app" },
+    body: JSON.stringify(credentials),
+  });
+  const data = await r.json();
+  assert.equal(r.status, 200);
+  assert.ok(!("token" in data));
+  const cookie = r.headers.get("set-cookie");
+  assert.match(cookie, /HttpOnly/);
+  assert.match(cookie, /SameSite=Strict/);
+  const head = { Cookie: cookie.split(";")[0], "X-Pulse": "app" };
+  const me = () => fetch(url + "/api/auth/me", { headers: head });
+  assert.equal((await me()).status, 200);
+  await fetch(url + "/api/auth/logout", { method: "POST", headers: head });
+  assert.equal((await me()).status, 401);
+  const token = await fan("bearer");
+  assert.equal((await req("auth/me", undefined, token)).user.role, "fan");
+});
+test("chat history returns only public message fields", async (t) => {
+  const { req, fan } = await fixture(t);
+  const token = await fan("chatfan");
+  const sent = await req(p + "chat", { text: "Nice over" }, token);
+  const row = (await req("matches")).chat.at(-1);
+  assert.ok(!("uid" in row));
+  assert.equal(sent.id, row.id);
+});
+test("malformed login fields are rejected without a server error", async (t) => {
+  const { req } = await fixture(t);
+  await req("auth/login", { email: "invalid", password: 123 }, undefined, 400);
+});

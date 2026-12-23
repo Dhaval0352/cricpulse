@@ -20,7 +20,7 @@ The default database is pulse.db. Set ADMIN_EMAIL and a unique ADMIN_PASSWORD (1
 All paths below are relative to /api except /ws. Send JSON and Authorization Bearer tokens for authenticated POSTs.
 
 - GET /health returns {"status":"ok"}. GET /matches includes demo, current score and recent activity.
-- POST /auth/signup {email,password,name} and /auth/login {email,password} return {token,user}. POST /auth/logout revokes the session.
+- POST /auth/signup {email,password,name} and /auth/login {email,password} return {token,user} by default. Browser requests with X-Pulse: app receive {user} and an HttpOnly session cookie. POST /auth/logout revokes the session.
 - GET /matches/demo/balls?since=12 returns {balls} in ascending sequence. Connect to /ws?matchId=demo&since=12 for replay then live JSON. Dispatch by type (ball, chat, commentary, leaderboard, summary).
 - POST /matches/demo/predictions {"innings":1,"over":2,"bucket":"11+"}. Use next over and current innings. Choices are 0-5, 6-10 and 11+. GET /matches/demo/leaderboard lists cumulative points.
 - POST /matches/demo/chat {text} enforces five attempts per ten seconds and returns 422 for blocked messages. POST /matches/demo/ask {question} returns {answer,seq}. POST /matches/demo/simulate advances one delivery for admins only.
