@@ -4,6 +4,9 @@ import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Mic,
+  CircleHelp,
+  MessageSquareText,
+  ArrowUpRight,
   Menu,
   LogOut,
   Users,
@@ -323,7 +326,7 @@ function Hero({ b, balls, online, paused }) {
           {india ? "Australia" : "India"}
         </div>
         <div className="score">
-          <strong>
+          <strong key={b.runs + "-" + b.wickets}>
             {b.runs}
             <span>/</span>
             {b.wickets}
@@ -783,11 +786,137 @@ function PageTitle({ back, children }) {
         onClick={back}
       >
         <ArrowLeft aria-hidden="true" />
+        <span>Back</span>
       </button>
       <h1>{children}</h1>
     </div>
   );
 }
+const questions = [
+  [
+    "Is this a real match?",
+    "CricPulse simulates a T20 innings. A new delivery arrives every few seconds. Both teams and all match statistics belong to the simulation.",
+  ],
+  [
+    "Why can't I change my prediction?",
+    "Sign in and lock one run range before the next over starts. A saved pick is final. The first delivery closes that over, even if it’s a wide or no-ball.",
+  ],
+  [
+    "How do I score points?",
+    "An exact range earns 10 points. A neighbouring range earns 3. For example, if you picked 6–10 and the over ends on 12, you get 3 points.",
+  ],
+  [
+    "What can I ask about the match?",
+    "Try “Who is the top scorer?” or “What is the run rate?” Answers use the current innings. Details outside the recorded match may be unavailable.",
+  ],
+  [
+    "Why has the score stopped updating?",
+    "Check your connection. The app reconnects automatically and catches up on missed balls. If the score stays frozen, reopen CricPulse. The offline score is the last one saved on this device.",
+  ],
+  [
+    "How do I install CricPulse?",
+    "In Android Chrome, open the browser menu and choose Install app or Add to Home screen. In iPhone Safari, choose Share, then Add to Home Screen.",
+  ],
+  [
+    "Where can I edit my profile or sign out?",
+    "On the website, open the menu in the top right. In the installed app, tap your initials to open the dashboard, then choose Edit profile or Sign out.",
+  ],
+];
+function SupportLinks({ go }) {
+  return (
+    <div className="supportLinks">
+      <button onClick={() => go(9)}>
+        <CircleHelp />
+        Help
+      </button>
+      <button onClick={() => go(10)}>
+        <MessageSquareText />
+        Contact us
+      </button>
+    </div>
+  );
+}
+function Support({ page, back, go }) {
+  const [kind, change] = useState("Bug report");
+  const contact = page === 10;
+  const draft = new URLSearchParams({
+    title: kind + " · ",
+    body:
+      kind === "Bug report"
+        ? "Page and device:\n\nWhat happened:\n\nWhat I expected:\n"
+        : "What I would like to see:\n\nHow it would help:\n",
+  });
+  return (
+    <section className="supportPage">
+      <PageTitle back={back}>{contact ? "Contact us" : "Help"}</PageTitle>
+      <div className="layout">
+        {contact ? (
+          <article>
+            <h2>Send feedback</h2>
+            <p>
+              Choose a topic to open a draft in CricPulse’s GitHub Issues. Sign
+              in to GitHub, add the details and review before posting.
+            </p>
+            <div className="filters">
+              {["Bug report", "Suggestion"].map((k) => (
+                <button
+                  key={k}
+                  aria-pressed={kind === k}
+                  onClick={() => change(k)}
+                >
+                  {k}
+                </button>
+              ))}
+            </div>
+            <p>
+              <strong>Posts are public.</strong> Leave out passwords, email
+              addresses, account details and private screenshots.
+            </p>
+            <a
+              className="action issueLink"
+              target="_blank"
+              rel="noopener noreferrer"
+              href={
+                "https://github.com/Dhaval0352/cricpulse/issues/new?" + draft
+              }
+            >
+              Continue to GitHub <ArrowUpRight />
+            </a>
+          </article>
+        ) : (
+          <article>
+            {questions.map(([q, a]) => (
+              <details key={q} name="help">
+                <summary>
+                  {q}
+                  <ChevronDown />
+                </summary>
+                <p>{a}</p>
+              </details>
+            ))}
+          </article>
+        )}
+        <aside>
+          <article>
+            <h2>
+              {contact ? "Looking for a quick answer?" : "Still need help?"}
+            </h2>
+            <p>
+              {contact
+                ? "Find answers about scoring, sign-in, installation and offline access."
+                : "Report a problem with a delivery, a prediction or the app."}
+            </p>
+            <button className="more" onClick={() => go(contact ? 9 : 10)}>
+              {contact ? "Browse help" : "Contact us"}
+              <ArrowRight />
+            </button>
+          </article>
+        </aside>
+      </div>
+    </section>
+  );
+}
+
 function App() {
   const [summary, setSummary] = useState(null);
   const [step, advance] = useState(0),
@@ -1100,8 +1229,7 @@ function App() {
       }
       open("");
       if (!website) go(0);
-      if (!demo && mode === "signup")
-        N("Account created. Verify your email in Profile when available.");
+      if (!demo && mode === "signup") N("Account created.");
     });
   }
   function save(e, form) {
@@ -1330,6 +1458,7 @@ function App() {
                 },
               )}
             </div>
+            <SupportLinks go={go} />
             {website && !auth && (
               <button
                 className="action"
@@ -1370,7 +1499,7 @@ function App() {
           }
         />
       </header>
-      <main>
+      <main key={page} className="matchView">
         {(page === 5 || page === 6) && (
           <div className="sub">
             <PageTitle back={back}>
@@ -1378,7 +1507,9 @@ function App() {
             </PageTitle>
           </div>
         )}
-        {page === 8 ? (
+        {page === 9 || page === 10 ? (
+          <Support page={page} back={back} go={go} />
+        ) : page === 8 ? (
           <section>
             <PageTitle back={back}>Commentary</PageTitle>
             <p>
@@ -1599,7 +1730,7 @@ function App() {
                         key="chat"
                         name="text"
                         aria-label="Chat"
-                        placeholder="Message the room"
+                        placeholder="Message…"
                         maxLength="280"
                         required
                       />
@@ -1611,7 +1742,7 @@ function App() {
                         value={question}
                         onChange={(e) => ask(e.target.value)}
                         maxLength="300"
-                        placeholder="Ask about the match"
+                        placeholder="Ask here…"
                         required
                       />
                     )}
@@ -1680,6 +1811,7 @@ function App() {
                 ends, see how close you came and check your place on the
                 leaderboard.
               </p>
+              <SupportLinks go={go} />
             </section>
             <section className="getApp">
               <h2>
@@ -1711,6 +1843,7 @@ function App() {
           </footer>
         ) : (
           <footer>
+            <SupportLinks go={go} />
             CricPulse · T20 simulator{" "}
             {demo
               ? "· Offline preview"

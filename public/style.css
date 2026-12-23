@@ -1790,18 +1790,202 @@ select {
   gap: 12px;
 }
 .pageTitle button.pageBack {
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  background: #ffffff0a;
-  border: 1px solid var(--line);
-  border-radius: 13px;
-  color: var(--accent);
+  min-height: 44px;
+  padding: 0 15px 0 2px;
+  background: none;
+  color: #f9a072;
+  border-radius: 0;
+  gap: 7px;
+  font-size: 14px;
+  position: relative;
 }
-.pageTitle button.pageBack:hover {
-  background: #ff824521;
+.pageBack:after {
+  content: "";
+  position: absolute;
+  right: 0;
+  height: 21px;
+  width: 1px;
+  background: #ffffff38;
+  transform: skew(-12deg);
 }
 .pageBack svg {
-  width: 21px;
-  height: 21px;
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.25;
+}
+button.action,
+button.primary:not(:disabled),
+.issueLink {
+  background: #ff8751;
+  border-radius: 12px 5px 12px 5px;
+  box-shadow:
+    inset 0 1px #ffffff52,
+    inset 0 -2px #9c351650;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+button.action:hover:not(:disabled),
+button.primary:hover:not(:disabled),
+.issueLink:hover {
+  background: #ffa071;
+  color: #160e0b;
+}
+.choices button {
+  border-radius: 7px;
+  position: relative;
+  font-variant-numeric: tabular-nums;
+  background: #202630;
+}
+.choices button[aria-pressed="true"] {
+  background: #39251e;
+  color: #ffa978;
+  box-shadow: inset 0 -3px var(--accent);
+}
+.filters button {
+  background: transparent;
+  border: 1px solid #ffffff33;
+  border-radius: 8px;
+  min-height: 38px;
+}
+.filters button[aria-pressed="true"] {
+  border-color: #ff965a99;
+}
+.supportLinks {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  margin-top: 12px;
+  color: #e7ebf2;
+}
+.supportLinks button {
+  font-size: 14px;
+  min-height: 44px;
+}
+.supportLinks svg {
+  color: var(--accent);
+  width: 17px;
+}
+footer:not(.aboutSite) .supportLinks {
+  justify-content: center;
+}
+.drawer .supportLinks {
+  padding: 0 10px;
+  border-block: 1px solid var(--line);
+  margin-bottom: 12px;
+}
+.supportPage .layout {
+  margin-top: 20px;
+}
+.supportPage p {
+  line-height: 1.65;
+  color: #bcc6d4;
+}
+.supportPage details + details {
+  border-top: 1px solid var(--line);
+}
+.supportPage summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  cursor: pointer;
+  padding: 16px 0;
+  font-weight: 650;
+  line-height: 1.45;
+}
+.supportPage summary::-webkit-details-marker {
+  display: none;
+}
+.supportPage summary svg {
+  width: 18px;
+  flex: none;
+  color: var(--accent);
+}
+.supportPage details[open] svg {
+  transform: rotate(180deg);
+}
+.supportPage details p {
+  margin: 0 20px 18px 0;
+}
+.issueLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  text-decoration: none;
+  font-size: 14px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  button,
+  .issueLink {
+    transition:
+      transform 0.16s ease,
+      background-color 0.18s,
+      color 0.18s,
+      box-shadow 0.18s,
+      border-color 0.18s;
+  }
+  button:active:not(:disabled),
+  .issueLink:active {
+    transform: scale(0.965);
+  }
+  .more svg,
+  .pageBack svg,
+  .supportPage summary svg,
+  .issueLink svg,
+  .tabGlyph {
+    transition: transform 0.2s ease-out;
+  }
+  .matchView > :first-child,
+  .supportPage details[open] p {
+    animation: cpIn 0.24s ease-out;
+  }
+  .matchView > .layout {
+    animation: cpIn 0.32s ease-out;
+  }
+  .score strong {
+    animation: scoreTick 0.36s ease-out;
+  }
+  .drawer[open] {
+    animation: menuIn 0.24s cubic-bezier(0.2, 0.75, 0.25, 1);
+  }
+  .dock button[aria-current] .tabGlyph,
+  .choices button[aria-pressed="true"] svg {
+    animation: cpIn 0.22s ease-out;
+  }
+  @media (hover: hover) {
+    .pageBack:hover svg {
+      transform: translateX(-4px);
+    }
+    .more:hover svg:last-child {
+      transform: translateX(3px);
+    }
+    .action:hover:not(:disabled),
+    .primary:hover:not(:disabled),
+    .issueLink:hover,
+    .choices button:hover:not(:disabled) {
+      transform: translateY(-2px);
+    }
+    .issueLink:hover svg {
+      transform: translate(2px, -2px);
+    }
+  }
+  @keyframes cpIn {
+    from {
+      opacity: 0;
+      transform: translateY(7px);
+    }
+  }
+  @keyframes menuIn {
+    from {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes scoreTick {
+    from {
+      color: #ffac78;
+      transform: translateY(3px);
+    }
+  }
 }
