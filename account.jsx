@@ -135,6 +135,7 @@ export function Account({
   logout,
   save,
   busy,
+  verify,
   profile,
   children,
   demo,
@@ -165,6 +166,47 @@ export function Account({
         {profile ? (
           <article>
             <h2>Profile settings</h2>
+            {!demo && (
+              <section className="emailCheck">
+                <strong>
+                  {user.emailVerified ? "Email verified" : "Email not verified"}
+                </strong>
+                {!user.emailVerified &&
+                  (user.verificationAvailable ? (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        verify(e.currentTarget.elements.otp.value);
+                      }}
+                    >
+                      <button
+                        className="more"
+                        type="button"
+                        disabled={busy}
+                        onClick={() => verify()}
+                      >
+                        Send code to {user.email}
+                      </button>
+                      <label>
+                        6-digit email code
+                        <input
+                          required
+                          inputMode="numeric"
+                          name="otp"
+                          autoComplete="one-time-code"
+                          maxLength={6}
+                          pattern="[0-9]{6}"
+                        />
+                      </label>
+                      <button className="action" disabled={busy}>
+                        Verify email
+                      </button>
+                    </form>
+                  ) : (
+                    <p>Email verification is currently unavailable.</p>
+                  ))}
+              </section>
+            )}
             <form onSubmit={save}>
               <label>
                 Display name

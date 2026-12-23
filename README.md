@@ -52,3 +52,6 @@ On supported browsers the microphone in Ask AI uses browser speech recognition i
 Codex added the recap, voice input, no-ball regression test and release checks. Run node build.mjs preview.html --phone for the standalone mobile demo.
 
 Gemini chooses an event-specific opening from a restricted set. The server attaches recorded player and score details per ball, rejecting unsupported wording. This avoids invented dismissal types, shot direction and over timing. Add `?preview=1` to the authenticated chat POST to check moderation without saving or broadcasting a message. Rate limits still apply.
+
+### Optional email verification
+Set BREVO_API_KEY and EMAIL_FROM (a verified Brevo sender) in server environment variables only. Sign in and open Profile on the website or Dashboard → Edit profile in the installed PWA. Send a code and enter it there. Delivery goes to the signed-in account only. Codes expire after ten minutes, allow five guesses and can be requested once per minute. The single database caps requests at 250 per UTC day. Rotating the API key invalidates outstanding codes. Verification records email ownership and does not gate fan access. Without a sender, accounts remain unverified.

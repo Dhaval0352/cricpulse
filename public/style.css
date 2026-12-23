@@ -1768,3 +1768,19 @@ select {
     grid-column: 1 / -1;
   }
 }
+.emailCheck {
+  padding: 14px;
+  margin: 12px 0;
+  border-radius: 12px;
+  background: #ffffff08;
+  border: 1px solid var(--line);
+}
+.emailCheck .more {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+  max-width: 100%;
+}
+.appShell {
+  padding-top: env(safe-area-inset-top);
+}

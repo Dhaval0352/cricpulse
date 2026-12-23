@@ -3,7 +3,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY public public
-COPY index.html sw.js account.jsx build.mjs client.jsx server.mjs engine.mjs quota.mjs history.mjs ./
+COPY verification.mjs index.html sw.js account.jsx build.mjs client.jsx server.mjs engine.mjs quota.mjs history.mjs ./
 RUN npm run build && mkdir /data && chown node /data
 # Limit concurrent memory-intensive password hashes on small containers.
 ENV DB=/data/pulse.db UV_THREADPOOL_SIZE=1 MALLOC_ARENA_MAX=2

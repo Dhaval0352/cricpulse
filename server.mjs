@@ -1,3 +1,4 @@
+import { verification } from "./verification.mjs";
 import { extraAnswer, recap } from "./engine.mjs";
 import { createServer } from "node:http";
 import { history } from "./history.mjs";
@@ -27,6 +28,7 @@ const columns = db.prepare("PRAGMA table_info(picks)").all();
 for (const col of ["actual", "voided"])
   if (!columns.some((c) => c.name === col))
     db.exec("ALTER TABLE picks ADD COLUMN " + col + " INTEGER");
+const mail = verification(db, env);
 const sql = (q) => db.prepare(q),
   hash = (s) => createHash("sha256").update(s).digest("hex"),
   random = () => randomBytes(32).toString("hex");
@@ -283,7 +285,7 @@ app.post(["/api/auth/signup", "/api/auth/login"], async (r, s) => {
     });
   s.set("Cache-Control", "no-store").json({
     ...(browserSession ? {} : { token }),
-    user: { id, email, name: u.name, role, team: u.team },
+    user: { id, email, name: u.name, role, team: u.team, ...mail.status(id) },
   });
 });
 app.get("/api/matches", (r, s) =>
@@ -335,11 +337,33 @@ app.use("/api", (r, s, next) => {
     "SELECT id,name,role,email,team FROM users JOIN sessions ON users.id=uid WHERE hash=? AND expires>?",
   ).get(r.key, Date.now());
   if (!r.user) return fail(s, 401, "Sign in to participate");
+  Object.assign(r.user, mail.status(r.user.id));
   next();
 });
 app.get("/api/auth/me", (r, s) =>
   s.set("Cache-Control", "no-store").json({ user: r.user }),
 );
+app.post("/api/auth/email/send", async (r, s) => {
+  if (limited("email" + r.ip, 6, 60000))
+    return fail(s, 429, "Please wait a minute");
+  const status = await mail.issue(r.user);
+  if (status !== 200)
+    return fail(
+      s,
+      status,
+      status === 429
+        ? "Email limit reached. Try again later."
+        : status === 409
+          ? "Already verified"
+          : "Email delivery unavailable. Try later.",
+    );
+  s.json({ ok: true });
+});
+app.post("/api/auth/email/confirm", (r, s) => {
+  if (!mail.confirm(r.user.id, r.body?.code))
+    return fail(s, 400, "Invalid or expired code. Request another if needed.");
+  s.json({ user: { ...r.user, emailVerified: true } });
+});
 app.post("/api/profile", (r, s) => {
   const { name, team } = r.body || {};
   if (

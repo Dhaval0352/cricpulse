@@ -132,8 +132,12 @@ const website =
   !navigator.standalone;
 let installEvent;
 if (!demo) {
-  if ("serviceWorker" in navigator)
-    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  if ("serviceWorker" in navigator && navigator.onLine) {
+    const version = new URL(document.currentScript.src).search;
+    navigator.serviceWorker
+      .register("/sw.js" + version, { updateViaCache: "none" })
+      .catch(() => {});
+  }
   window.addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault();
     installEvent = e;
@@ -1036,6 +1040,8 @@ function App() {
       }
       open("");
       if (!website) go(0);
+      if (!demo && mode === "signup")
+        N("Account created. Verify your email in Profile when available.");
     });
   }
   function save(e, form) {
@@ -1329,6 +1335,16 @@ function App() {
               logout: website ? null : logout,
               save,
               busy,
+              verify: (code) =>
+                run(async () => {
+                  if (code) {
+                    A(await request("auth/email/confirm", { code }));
+                    N("Email verified");
+                  } else {
+                    await request("auth/email/send", {});
+                    N("Check your inbox. Code valid for 10 minutes.");
+                  }
+                }),
               profile: page === 6,
               demo,
             }}
