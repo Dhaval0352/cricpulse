@@ -44,6 +44,8 @@ with sync_playwright() as p:
     click("Open menu"); click("Sign out")
     click("Sign in")
     credentials()
+    t.wait_for_selector(".score")
+    click("Open menu"); click("My dashboard")
     t.wait_for_selector(".result:has-text('Over')")
     navigate("Fan chat")
     t.fill("[name=text]","Nice shot")
@@ -59,6 +61,20 @@ with sync_playwright() as p:
     assert "Actual" in t.locator(".result").first.inner_text()
     assert t.locator(".rank").count()>0
     click("Open menu"); click("Sign out")
+    navigate("Match")
+    t.set_viewport_size({"width":1366,"height":900})
+    nav_x = t.locator("nav").bounding_box()["x"]
+    click("Sign in")
+    credentials()
+    t.wait_for_selector(".score")
+    assert abs(t.locator("nav").bounding_box()["x"] - nav_x) < 1
+    for width in [320,390,768,900,901,1051,1366]:
+        t.set_viewport_size({"width":width,"height":900})
+        assert t.evaluate("document.documentElement.scrollWidth<=innerWidth"),width
+    click("Open menu"); click("My dashboard")
+    t.wait_for_selector(".accountHead")
+    click("Open menu"); click("Sign out")
+    navigate("Match")
     t.evaluate("navigator.serviceWorker.ready.then(()=>true)")
     t.wait_for_function("localStorage.getItem('score')!==null")
     t.context.set_offline(True)

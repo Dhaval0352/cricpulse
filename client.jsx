@@ -1036,7 +1036,6 @@ function App() {
       }
       open("");
       if (!website) go(0);
-      else if (page === 0) go(5);
     });
   }
   function save(e, form) {
