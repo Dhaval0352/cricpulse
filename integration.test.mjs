@@ -265,3 +265,37 @@ test("malformed login fields are rejected without a server error", async (t) => 
   const { req } = await fixture(t);
   await req("auth/login", { email: "invalid", password: 123 }, undefined, 400);
 });
+
+test("private feedback: guest submission, admin-only inbox, status and throttling", async (t) => {
+  const { req, fan, admin, url } = await fixture(t);
+  const token = await fan("visitor");
+  const data = {
+    name: "Guest",
+    category: "Account help",
+    message: "Private feedback text",
+    email: "private@example.org",
+  };
+  const path = "admin/feedback";
+  await req(path, undefined, "", 401);
+  await req(path, undefined, token, 403);
+  await req("feedback", { ...data, email: "bad" }, "", 400);
+  await req("feedback", { ...data, message: "  " }, "", 400);
+  assert.deepEqual(await req("feedback", data, "", 201), { ok: true });
+  await req("feedback", { ...data, email: "" }, token, 201);
+  await req("feedback", data, "", 429);
+  const list = await req(path, undefined, admin);
+  assert.equal(list.items.length, 2);
+  assert.equal(list.items[1].message, data.message);
+  assert.equal(
+    JSON.stringify(await req("matches")).includes(data.email),
+    false,
+  );
+  const update = path + "/" + list.items[1].id;
+  await req(update, { resolved: true }, token, 403);
+  await req(update, { resolved: true }, admin);
+  assert.equal((await req(path, undefined, admin)).items[1].resolved, 1);
+  const r = await fetch(url + "/api/" + path, {
+    headers: { Authorization: "Bearer " + admin },
+  });
+  assert.equal(r.headers.get("cache-control"), "no-store");
+});

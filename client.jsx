@@ -6,7 +6,6 @@ import {
   Mic,
   CircleHelp,
   MessageSquareText,
-  ArrowUpRight,
   Menu,
   LogOut,
   Users,
@@ -836,53 +835,186 @@ function SupportLinks({ go }) {
     </div>
   );
 }
-function Support({ page, back, go }) {
-  const [kind, change] = useState("Bug report");
+function ContactForm({ user, request }) {
+  const [sent, setSent] = useState(false),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  async function submit(e) {
+    e.preventDefault();
+    if (busy || demo) return;
+    const data = Object.fromEntries(new FormData(e.currentTarget));
+    setBusy(true);
+    setError("");
+    try {
+      await request("feedback", data);
+      setSent(true);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (sent)
+    return (
+      <article role="status">
+        <h2>
+          <Check />
+          Feedback received
+        </h2>
+        <p>Your message is in the private CricPulse inbox.</p>
+        <button className="more" onClick={() => setSent(false)}>
+          Send another message <ArrowRight />
+        </button>
+      </article>
+    );
+  return (
+    <article>
+      <h2>
+        <MessageSquareText />
+        Send feedback
+      </h2>
+      <p>
+        Only CricPulse admins can read your message in the app. Messages are
+        kept for up to 30 days. Leave out passwords, codes and account secrets.
+      </p>
+      <form className="contactForm" onSubmit={submit}>
+        <label>
+          Name or nickname
+          <input
+            name="name"
+            required
+            maxLength={60}
+            defaultValue={user?.name || ""}
+            autoComplete="nickname"
+          />
+        </label>
+        <label>
+          Email (optional, for replies)
+          <input
+            type="email"
+            name="email"
+            maxLength={254}
+            autoComplete="email"
+          />
+        </label>
+        <label>
+          Category
+          <select name="category">
+            <option>Bug report</option>
+            <option>Suggestion</option>
+            <option>Account help</option>
+            <option>Other</option>
+          </select>
+        </label>
+        <label>
+          Message
+          <textarea
+            name="message"
+            required
+            minLength={5}
+            maxLength={1500}
+            rows={5}
+            placeholder="How can we help?"
+          />
+        </label>
+        <input type="hidden" name="website" defaultValue="" />
+        {error && <p role="alert">{error}</p>}
+        {demo && <p>Open the live app to send feedback.</p>}
+        <button disabled={busy || demo} className="primary wide">
+          <Send />
+          {busy ? "Sending…" : "Send feedback"}
+        </button>
+      </form>
+    </article>
+  );
+}
+function Inbox({ request }) {
+  const [items, setItems] = useState([]),
+    [next, setNext] = useState(null),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  async function load(cursor) {
+    setBusy(true);
+    setError("");
+    try {
+      const data = await request(
+        "admin/feedback" + (cursor ? "?before=" + cursor : ""),
+      );
+      setItems((old) => (cursor ? [...old, ...data.items] : data.items));
+      setNext(data.next);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  useEffect(() => {
+    load(null);
+  }, []);
+  async function toggle(item) {
+    setBusy(true);
+    setError("");
+    try {
+      await request("admin/feedback/" + item.id, { resolved: !item.resolved });
+      setItems((old) =>
+        old.map((x) =>
+          x.id === item.id ? { ...x, resolved: !x.resolved } : x,
+        ),
+      );
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <article className="feedbackInbox">
+      <div className="heading">
+        <h2>Private inbox</h2>
+        <button className="more" disabled={busy} onClick={() => load(null)}>
+          Refresh
+        </button>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      {!busy && !error && !items.length && <p>No messages yet.</p>}
+      {items.map((x) => (
+        <section key={x.id}>
+          <strong>
+            {x.category} · {x.resolved ? "Resolved" : "Open"}
+          </strong>
+          <p>
+            {x.name} · {new Date(x.created).toLocaleString()}
+          </p>
+          {x.email && <small>Reply address (unverified) · {x.email}</small>}
+          <p className="feedbackBody">{x.message}</p>
+          <button className="more" disabled={busy} onClick={() => toggle(x)}>
+            {x.resolved ? "Reopen" : "Mark resolved"}
+          </button>
+        </section>
+      ))}
+      {busy && <p role="status">Updating inbox…</p>}
+      {next && (
+        <button className="action" disabled={busy} onClick={() => load(next)}>
+          Load older messages
+        </button>
+      )}
+    </article>
+  );
+}
+function Support({ page, back, go, user, request }) {
   const contact = page === 10;
-  const draft = new URLSearchParams({
-    title: kind + " · ",
-    body:
-      kind === "Bug report"
-        ? "Page and device:\n\nWhat happened:\n\nWhat I expected:\n"
-        : "What I would like to see:\n\nHow it would help:\n",
-  });
+  const [inbox, showInbox] = useState(false);
+  const admin = user?.role === "admin";
   return (
     <section className="supportPage">
       <PageTitle back={back}>{contact ? "Contact us" : "Help"}</PageTitle>
       <div className="layout">
         {contact ? (
-          <article>
-            <h2>Send feedback</h2>
-            <p>
-              Choose a topic to open a draft in CricPulse’s GitHub Issues. Sign
-              in to GitHub, add the details and review before posting.
-            </p>
-            <div className="filters">
-              {["Bug report", "Suggestion"].map((k) => (
-                <button
-                  key={k}
-                  aria-pressed={kind === k}
-                  onClick={() => change(k)}
-                >
-                  {k}
-                </button>
-              ))}
-            </div>
-            <p>
-              <strong>Posts are public.</strong> Leave out passwords, email
-              addresses, account details and private screenshots.
-            </p>
-            <a
-              className="action issueLink"
-              target="_blank"
-              rel="noopener noreferrer"
-              href={
-                "https://github.com/Dhaval0352/cricpulse/issues/new?" + draft
-              }
-            >
-              Continue to GitHub <ArrowUpRight />
-            </a>
-          </article>
+          admin && inbox ? (
+            <Inbox request={request} />
+          ) : (
+            <ContactForm user={user} request={request} />
+          )
         ) : (
           <article>
             {questions.map(([q, a]) => (
@@ -896,7 +1028,16 @@ function Support({ page, back, go }) {
             ))}
           </article>
         )}
-        <aside>
+        <aside className="stack">
+          {contact && admin && (
+            <article>
+              <h2>Admin tools</h2>
+              <button className="more" onClick={() => showInbox(!inbox)}>
+                {inbox ? "Back to form" : "Open private inbox"}
+                <ArrowRight />
+              </button>
+            </article>
+          )}
           <article>
             <h2>
               {contact ? "Looking for a quick answer?" : "Still need help?"}
@@ -1508,7 +1649,13 @@ function App() {
           </div>
         )}
         {page === 9 || page === 10 ? (
-          <Support page={page} back={back} go={go} />
+          <Support
+            user={auth?.user}
+            request={request}
+            page={page}
+            back={back}
+            go={go}
+          />
         ) : page === 8 ? (
           <section>
             <PageTitle back={back}>Commentary</PageTitle>

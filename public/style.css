@@ -1814,8 +1814,7 @@ select {
   stroke-width: 2.25;
 }
 button.action,
-button.primary:not(:disabled),
-.issueLink {
+button.primary:not(:disabled) {
   background: #ff8751;
   border-radius: 12px 5px 12px 5px;
   box-shadow:
@@ -1825,8 +1824,7 @@ button.primary:not(:disabled),
   letter-spacing: -0.02em;
 }
 button.action:hover:not(:disabled),
-button.primary:hover:not(:disabled),
-.issueLink:hover {
+button.primary:hover:not(:disabled) {
   background: #ffa071;
   color: #160e0b;
 }
@@ -1908,17 +1906,8 @@ footer:not(.aboutSite) .supportLinks {
 .supportPage details p {
   margin: 0 20px 18px 0;
 }
-.issueLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 46px;
-  text-decoration: none;
-  font-size: 14px;
-}
 @media (prefers-reduced-motion: no-preference) {
-  button,
-  .issueLink {
+  button {
     transition:
       transform 0.16s ease,
       background-color 0.18s,
@@ -1926,14 +1915,12 @@ footer:not(.aboutSite) .supportLinks {
       box-shadow 0.18s,
       border-color 0.18s;
   }
-  button:active:not(:disabled),
-  .issueLink:active {
+  button:active:not(:disabled) {
     transform: scale(0.965);
   }
   .more svg,
   .pageBack svg,
   .supportPage summary svg,
-  .issueLink svg,
   .tabGlyph {
     transition: transform 0.2s ease-out;
   }
@@ -1963,12 +1950,8 @@ footer:not(.aboutSite) .supportLinks {
     }
     .action:hover:not(:disabled),
     .primary:hover:not(:disabled),
-    .issueLink:hover,
     .choices button:hover:not(:disabled) {
       transform: translateY(-2px);
-    }
-    .issueLink:hover svg {
-      transform: translate(2px, -2px);
     }
   }
   @keyframes cpIn {
@@ -1988,4 +1971,29 @@ footer:not(.aboutSite) .supportLinks {
       transform: translateY(3px);
     }
   }
+}
+.contactForm textarea {
+  display: block;
+  width: 100%;
+  min-height: 120px;
+  border: 1px solid #697588;
+  border-radius: 9px;
+  background: #0f1218;
+  color: inherit;
+  font: inherit;
+  padding: 14px;
+  resize: vertical;
+}
+.contactForm [role="alert"],
+.feedbackInbox [role="alert"] {
+  color: #ffad8a;
+}
+.feedbackInbox section {
+  border-top: 1px solid var(--line);
+  padding: 16px 0;
+  overflow-wrap: anywhere;
+}
+.feedbackInbox .feedbackBody {
+  white-space: pre-wrap;
+  color: inherit;
 }

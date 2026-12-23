@@ -55,3 +55,8 @@ Gemini chooses an event-specific opening from a restricted set. The server attac
 
 ### Optional email verification
 Set BREVO_API_KEY and EMAIL_FROM (a verified Brevo sender) in server environment variables only. Sign in and open Profile on the website or Dashboard → Edit profile in the installed PWA. Send a code and enter it there. Delivery goes to the signed-in account only. Codes expire after ten minutes, allow five guesses and can be requested once per minute. The single database caps requests at 250 per UTC day. Rotating the API key invalidates outstanding codes. Verification records email ownership and does not gate fan access. Without a sender, accounts remain unverified.
+
+### Private feedback
+Contact us accepts a nickname, optional reply email, category and message. Guest submissions are supported for sign-in help. The API accepts four attempts per observed IP per minute with a separate process-wide ceiling of 60 valid submissions per minute. Messages stay in SQLite and expire during startup and hourly cleanup after 30 days. Keep /data on persistent storage. Treat reply addresses as unverified. No emails are sent automatically.
+
+Sign in as an admin and select Contact us → Open private inbox to review, resolve or reopen reports. Admin bootstrap uses ADMIN_EMAIL and ADMIN_PASSWORD (minimum 12 characters) in private runtime settings. Use a previously unregistered address. Existing accounts are never promoted or reset by bootstrap.

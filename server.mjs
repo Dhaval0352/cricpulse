@@ -325,6 +325,49 @@ app.get(root + "balls", (r, s) => {
   streamPage();
 });
 app.get(root + "leaderboard", (r, s) => s.json({ leaderboard: leaders() }));
+// Contact stays available for sign-in problems. Never broadcast support data.
+db.exec(`CREATE TABLE IF NOT EXISTS feedback(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT NOT NULL,
+ category TEXT NOT NULL, message TEXT NOT NULL, created INTEGER NOT NULL,
+ resolved INTEGER NOT NULL DEFAULT 0);
+ CREATE INDEX IF NOT EXISTS feedback_age ON feedback(created);`);
+const expireFeedback = () =>
+  sql("DELETE FROM feedback WHERE created < ?").run(Date.now() - 30 * 86400000);
+expireFeedback();
+setInterval(expireFeedback, 3600000).unref();
+app.post("/api/feedback", (r, s) => {
+  s.set("Cache-Control", "no-store");
+  if (!r.is("application/json") || limited("support:" + r.ip, 4, 60000))
+    return fail(s, 429, "Please wait a minute before sending more feedback.");
+  const field = (k) =>
+    typeof r.body?.[k] === "string" ? r.body[k].trim() : "";
+  const name = field("name"),
+    email = field("email"),
+    category = field("category"),
+    message = field("message");
+  if (
+    !name ||
+    name.length > 60 ||
+    /[\r\n]/.test(name) ||
+    email.length > 254 ||
+    (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) ||
+    !["Bug report", "Suggestion", "Account help", "Other"].includes(category) ||
+    message.length < 5 ||
+    message.length > 1500 ||
+    r.body?.website
+  )
+    return fail(
+      s,
+      400,
+      "Check your name, email and message (5–1500 characters).",
+    );
+  if (limited("support-global", 60, 60000))
+    return fail(s, 429, "Please try again in a minute.");
+  sql(
+    "INSERT INTO feedback(name,email,category,message,created) VALUES(?,?,?,?,?)",
+  ).run(name, email, category, message, Date.now());
+  s.status(201).json({ ok: true });
+});
 app.use("/api", (r, s, next) => {
   s.set("Cache-Control", "no-store");
   r.key = hash(
@@ -339,6 +382,35 @@ app.use("/api", (r, s, next) => {
   if (!r.user) return fail(s, 401, "Sign in to participate");
   Object.assign(r.user, mail.status(r.user.id));
   next();
+});
+const inbox = "/api/admin/feedback";
+app.use(inbox, (r, s, next) =>
+  r.user.role === "admin" ? next() : fail(s, 403, "Admin only"),
+);
+app.get(inbox, (r, s) => {
+  const before = Number(r.query.before ?? Number.MAX_SAFE_INTEGER);
+  if (!Number.isSafeInteger(before) || before < 1)
+    return fail(s, 400, "Invalid cursor");
+  const rows = sql(
+    "SELECT id,name,email,category,message,created,resolved FROM feedback WHERE id<? ORDER BY id DESC LIMIT 21",
+  ).all(before);
+  s.json({
+    items: rows.slice(0, 20),
+    next: rows.length > 20 ? rows[19].id : null,
+  });
+});
+app.post(inbox + "/:id", (r, s) => {
+  const id = Number(r.params.id);
+  if (!Number.isSafeInteger(id) || typeof r.body?.resolved !== "boolean")
+    return fail(s, 400, "Invalid update");
+  if (
+    !sql("UPDATE feedback SET resolved=? WHERE id=?").run(
+      Number(r.body.resolved),
+      id,
+    ).changes
+  )
+    return fail(s, 404, "Message no longer available");
+  s.json({ ok: true });
 });
 app.get("/api/auth/me", (r, s) =>
   s.set("Cache-Control", "no-store").json({ user: r.user }),
