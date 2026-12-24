@@ -39,10 +39,11 @@ const server = createServer(app);
 const hub = new WebSocketServer({ server, path: "/ws", maxPayload: 1024 });
 function send(c, x) {
   if (c.bufferedAmount > 4e6) return c.terminate();
-  if (c.readyState === 1) c.send(JSON.stringify(x));
+  if (c.readyState === 1) c.send(typeof x === "string" ? x : JSON.stringify(x));
 }
 function broadcast(x) {
-  for (const c of hub.clients) if (c.valid) send(c, x);
+  const payload = JSON.stringify(x);
+  for (const c of hub.clients) if (c.valid) send(c, payload);
 }
 const store = history(db);
 // Retain original rows but suppress old, unverified commentary during replay.
@@ -78,6 +79,14 @@ for (let n = last?.seq || 0; n > 0;) {
   if (rows.length < 100) break;
   n -= 100;
 }
+// Reuse recent deliveries without reconstructing the same SQLite checkpoint for each fan.
+const recent = last ? log.page(Math.max(0, last.seq - 100), 100) : [];
+function replay(cursor) {
+  if (cursor === last.seq) return [];
+  if (cursor >= recent[0].seq - 1)
+    return recent.filter((row) => row.seq > cursor);
+  return log.page(cursor);
+}
 hub.on("connection", (c, r) => {
   c.on("error", () => c.terminate());
   const q = new URL(r.url, "http://local").searchParams,
@@ -96,7 +105,7 @@ hub.on("connection", (c, r) => {
       setTimeout(pump, 50);
       return;
     }
-    const rows = log.page(cursor);
+    const rows = replay(cursor);
     for (const row of rows) {
       send(c, row);
       cursor = row.seq;
@@ -181,6 +190,8 @@ function tick() {
     throw e;
   }
   if (last?.inning !== b.inning) deliveries = [];
+  recent.push(b);
+  if (recent.length > 100) recent.shift();
   deliveries.push(b);
   last = b;
   broadcast(b);
@@ -209,6 +220,26 @@ function tick() {
   return b;
 }
 if (!last) tick();
+else
+  console.error(
+    JSON.stringify({
+      event: "resume",
+      seq: last.seq,
+      gapMs: Date.now() - last.time,
+    }),
+  );
+setInterval(() => {
+  const rssMB = Math.round(process.memoryUsage().rss / 1048576);
+  console.info(
+    JSON.stringify({
+      event: "runtime",
+      uptime: Math.floor(process.uptime()),
+      rssMB,
+      sockets: hub.clients.size,
+      seq: last.seq,
+    }),
+  );
+}, 60000).unref();
 setInterval(tick, 2500);
 app.get("/api/health", (r, s) => s.json({ status: "ok" }));
 const fail = (s, status, error) => s.status(status).json({ error });
@@ -298,7 +329,7 @@ app.get("/api/matches", (r, s) =>
     chat: sql("SELECT id,name,text,time FROM chat ORDER BY id DESC LIMIT 30")
       .all()
       .reverse(),
-    recent: log.page(Math.max(0, last.seq - 30), 30).reverse(),
+    recent: recent.slice(-30).reverse(),
     leaders: leaders(),
   }),
 );

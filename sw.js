@@ -43,11 +43,19 @@ self.addEventListener("fetch", (e) => {
     (!urls.includes(url.pathname + url.search) && url.pathname !== "/")
   )
     return;
-  e.respondWith(
-    fetch(e.request).catch(() =>
-      caches
-        .open(version)
-        .then((cache) => cache.match(url.pathname === "/" ? "/" : e.request)),
-    ),
-  );
+  // Only static assets above can fall back. Never cache auth, chat or API responses.
+  async function load() {
+    let response;
+    try {
+      response = await fetch(e.request);
+      if (response.status < 500) return response;
+    } catch {}
+    const cache = await caches.open(version);
+    return (
+      (await cache.match(url.pathname === "/" ? "/" : e.request)) ||
+      response ||
+      Response.error()
+    );
+  }
+  e.respondWith(load());
 });

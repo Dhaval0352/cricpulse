@@ -1091,17 +1091,36 @@ function App() {
   const [ready, setReady] = useState(demo);
   useEffect(() => {
     const epoch = sessionEpoch.current;
-    if (!demo)
-      fetch("/api/auth/me", {
-        headers: { "X-Pulse": "app" },
-        cache: "no-store",
-      })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((session) => {
-          if (epoch === sessionEpoch.current) A(session);
-        })
-        .catch(() => {})
-        .finally(() => setReady(true));
+    if (demo) return;
+    let disposed = false,
+      timer;
+    async function restoreSession(attempt = 0) {
+      if (disposed || epoch !== sessionEpoch.current) return;
+      try {
+        const response = await fetch("/api/auth/me", {
+          headers: { "X-Pulse": "app" },
+          cache: "no-store",
+          signal: AbortSignal.timeout(8000),
+        });
+        if (response.status === 401) return;
+        if (!response.ok) throw Error();
+        const session = await response.json();
+        if (!disposed && epoch === sessionEpoch.current) A(session);
+      } catch {
+        if (!disposed && attempt < 4)
+          timer = setTimeout(
+            () => restoreSession(attempt + 1),
+            1500 * 2 ** attempt,
+          );
+      } finally {
+        if (!disposed) setReady(true);
+      }
+    }
+    restoreSession();
+    return () => {
+      disposed = true;
+      clearTimeout(timer);
+    };
   }, []);
   const drawer = useRef(null);
   const navigationId = useRef(null);
@@ -1164,6 +1183,7 @@ function App() {
   async function request(path, data) {
     const epoch = sessionEpoch.current;
     const r = await fetch("/api/" + path, {
+      signal: path === "matches" ? AbortSignal.timeout(10000) : undefined,
       method: data ? "POST" : "GET",
       headers: {
         "Content-Type": "application/json",
@@ -1191,10 +1211,38 @@ function App() {
   useEffect(() => {
     if (demo) return;
     let seq = 0,
-      ws,
-      timer,
-      disposed = false;
+      socket,
+      retry,
+      watchdog,
+      failures = 0,
+      disposed = false,
+      fetching = false;
+    // Ignore late events from a replaced socket, even while close is pending.
+    function reset() {
+      clearTimeout(watchdog);
+      const old = socket;
+      socket = null;
+      old?.close();
+    }
+    function reconnect() {
+      if (disposed) return;
+      reset();
+      O(false);
+      clearTimeout(retry);
+      const delay = Math.min(6000, 500 * 2 ** Math.min(failures++, 4));
+      retry = setTimeout(connect, delay + Math.random() * 350);
+    }
+    function arm(ms) {
+      clearTimeout(watchdog);
+      watchdog = setTimeout(reconnect, ms);
+    }
+    function resume() {
+      if (!disposed && !fetching && !socket && !document.hidden) connect();
+    }
     async function connect() {
+      if (disposed || fetching || socket) return;
+      clearTimeout(retry);
+      fetching = true;
       try {
         const m = await request("matches");
         if (disposed) return;
@@ -1202,60 +1250,80 @@ function App() {
         setSummary(m.summary);
         C((list) => m.chat.reduce(mergeMessage, list));
         L(m.leaders);
-        if (!seq || m.recent[0].seq < seq) {
+        const head = m.recent[0].seq;
+        // Keep the cursor across HTTP failures so replay always starts at the first missing ball.
+        if (!seq || head < seq) {
           B(m.deliveries);
-          seq = m.recent[0].seq;
+          seq = head;
         } else {
-          B((a) =>
-            a.map((d) => m.deliveries.find((v) => v.seq === d.seq) || d),
-          );
+          const rows = new Map(m.deliveries.map((x) => [x.seq, x]));
+          B((list) => list.map((d) => rows.get(d.seq) || d));
         }
-        ws = new WebSocket(
+        const current = new WebSocket(
           (location.protocol === "https:" ? "wss://" : "ws://") +
             location.host +
             "/ws?matchId=demo&since=" +
             seq,
         );
-        ws.onopen = () => {
-          O(true);
+        socket = current;
+        arm(12000);
+        current.onopen = () => {
+          if (socket !== current) return;
+          arm(8500);
+          if (seq === head) O(true);
           S((x) => x + 1);
         };
-        ws.onclose = () => {
-          O(false);
-          if (!disposed) timer = setTimeout(connect, 1500);
+        current.onclose = current.onerror = () => {
+          if (socket === current) reconnect();
         };
-        ws.onmessage = (e) => {
-          const x = JSON.parse(e.data);
+        current.onmessage = (e) => {
+          if (socket !== current) return;
+          let x;
+          try {
+            x = JSON.parse(e.data);
+          } catch {
+            return reconnect();
+          }
           if (x.type === "ball" && x.seq > seq) {
-            if (x.seq !== seq + 1) {
-              ws.close();
-              return;
-            }
+            if (x.seq !== seq + 1) return reconnect();
             seq = x.seq;
-            B((a) => (a.at(-1)?.inning === x.inning ? [...a, x] : [x]));
+            arm(8500);
+            if (seq >= head) {
+              failures = 0;
+              O(true);
+            }
+            B((list) =>
+              list.at(-1)?.inning === x.inning ? [...list, x] : [x],
+            );
           }
           if (x.type === "summary") setSummary(x.summary);
-          if (x.type === "chat") C((a) => mergeMessage(a, x));
+          if (x.type === "chat") C((list) => mergeMessage(list, x));
           if (x.type === "leaderboard") {
             L(x.leaders);
             S((n) => n + 1);
           }
           if (x.type === "commentary")
-            B((a) =>
-              a.map((y) =>
+            B((list) =>
+              list.map((y) =>
                 y.seq === x.seq ? { ...y, commentary: x.commentary } : y,
               ),
             );
         };
       } catch {
-        if (!disposed) timer = setTimeout(connect, 2000);
+        reconnect();
+      } finally {
+        fetching = false;
       }
     }
+    window.addEventListener("online", resume);
+    document.addEventListener("visibilitychange", resume);
     connect();
     return () => {
       disposed = true;
-      clearTimeout(timer);
-      ws?.close();
+      window.removeEventListener("online", resume);
+      document.removeEventListener("visibilitychange", resume);
+      clearTimeout(retry);
+      reset();
     };
   }, []);
   useEffect(() => {

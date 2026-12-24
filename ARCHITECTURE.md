@@ -12,3 +12,9 @@ The model selects one of five intents. The server computes the answer from the c
 
 ## What breaks at 100k fans?
 Socket memory, outbound bandwidth, repeated serialization and slow consumers pressure one event loop. Partition gateways, elect a single simulator writer, move durable events to shared storage, broadcast through Redis and recover missed messages from storage. Bound queues and disconnect slow consumers. Measure p99 delivery before claiming capacity.
+
+## Recovery and diagnostics
+
+The server keeps the last 100 deliveries in memory for reconnects and snapshots. Older cursors replay from SQLite. A broadcast is encoded once for all subscribed sockets. The client restarts a silent stream after 8.5 seconds without a new ball, limits connection setup to 12 seconds and retries with exponential backoff and jitter. A failed match snapshot does not advance its cursor. A new session or a lower server sequence starts from a fresh snapshot.
+
+The service worker may serve previously cached static files after network failure or HTTP 5xx. API calls are excluded. Never retry a user submission automatically. Runtime logs include uptime, RSS in MiB, socket count and sequence once per minute. An existing database produces a resume event with the time since the previous ball. These diagnostics cannot keep a stopped host running.
