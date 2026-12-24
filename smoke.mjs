@@ -15,17 +15,22 @@ assert.deepEqual(await get("health"), { status: "ok" });
 const m = await get("matches");
 const seq = m.recent[0].seq;
 const clients = new Set();
-function receive(after, n) {
+let opened = 0, readyAt = Infinity;
+function receive(after, n, live = false) {
   return new Promise((resolve, reject) => {
     const url = new URL("/ws?matchId=demo&since=" + after, origin);
     url.protocol = origin.protocol === "https:" ? "wss:" : "ws:";
     const socket = new WebSocket(url);
     clients.add(socket);
     const messages = [];
+    let cursor = after;
+    socket.on("open", () => {
+      if (live && ++opened === count) readyAt = Date.now();
+    });
     const timeout = setTimeout(() => {
       reject(Error("Timed out waiting for deliveries"));
       socket.terminate();
-    }, 20000);
+    }, 35000);
     socket.on("error", reject);
     socket.on("close", () => {
       clearTimeout(timeout);
@@ -37,7 +42,9 @@ function receive(after, n) {
       try {
         const b = JSON.parse(raw);
         if (b.type !== "ball" || messages.length >= n) return;
-        assert.equal(b.seq, after + messages.length + 1);
+        assert.equal(b.seq, ++cursor);
+        // Validate replay order but time only deliveries after all clients joined.
+        if (live && b.time <= readyAt) return;
         messages.push({ seq: b.seq, received: Date.now(), sent: b.time });
         if (messages.length === n) {
           clearTimeout(timeout);
@@ -52,21 +59,24 @@ function receive(after, n) {
 }
 try {
   const groups = await Promise.all(
-    Array.from({ length: count }, () => receive(seq, 4)),
+    Array.from({ length: count }, () => receive(seq, 4, true)),
   );
+  const ids = groups[0].map((x) => x.seq);
+  for (const group of groups) assert.deepEqual(group.map((x) => x.seq), ids);
   const latencies = groups.flatMap((g) =>
-    g.slice(1).map((x) => x.received - x.sent),
+    g.map((x) => x.received - x.sent),
   );
   const delay = Math.max(...latencies);
   console.log({
     clients: count,
-    firstSeq: seq + 1,
-    lastSeq: seq + 4,
+    firstSeq: ids[0],
+    lastSeq: ids.at(-1),
     maxObservedMs: delay,
     aiConfigured: m.ai,
   });
-  const replay = await receive(seq, 4);
-  const rest = await get("matches/demo/balls?since=" + seq);
+  const cursor = ids[0] - 1;
+  const replay = await receive(cursor, 4);
+  const rest = await get("matches/demo/balls?since=" + cursor);
   assert.deepEqual(
     rest.balls.slice(0, 4).map((b) => b.seq),
     replay.map((b) => b.seq),
