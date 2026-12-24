@@ -1,3 +1,4 @@
+import { playIntro } from "./intro.mjs";
 import { Account, Login } from "./account.jsx";
 import { extraAnswer, recap } from "./engine.mjs";
 import React, { useState, useEffect, useRef } from "react";
@@ -2038,3 +2039,4 @@ function App() {
   );
 }
 createRoot(document.getElementById("root")).render(<App />);
+if (!demo) playIntro(document.getElementById("root"));
