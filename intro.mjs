@@ -1,4 +1,6 @@
-export function playIntro(root) {
+export function playIntro(root, installed) {
+  // Continue from the OS launch icon instead of entering from off screen again.
+  const duration = installed ? 1200 : 2250;
   const key = "cricpulse-intro-v1";
   if (matchMedia("(prefers-reduced-motion: reduce)").matches || !window.Path2D)
     return;
@@ -35,16 +37,21 @@ export function playIntro(root) {
     }
     let k = Math.min(w, h) / (w > h ? 615 : 500);
     g.setTransform(k, 0, 0, k, w / 2, h / 2);
-    g.fillStyle = "#090c12";
+    g.fillStyle = installed ? "#0c0e13" : "#090c12";
     g.fillRect(-w / k, -h / k, (2 * w) / k, (2 * h) / k);
     glow(-60, -120, 520, "#1c2431");
     const q = clamp(t / 0.97),
       f = 1 - (1 - q) ** 2.65,
-      slow = 1 - smooth((q - 0.27) / 0.66);
-    const x = 58 - (w / k / 2 + 144) * (1 - f) + 9 * Math.sin(pi * q) ** 2,
-      y = -12 * Math.sin(pi * f);
-    const zoom =
-      0.89 + 0.11 * smooth(q) + 0.027 * Math.sin(pi * clamp((t - 0.56) / 0.62));
+      slow = installed ? 0 : 1 - smooth((q - 0.27) / 0.66);
+    const x = installed
+        ? 58
+        : 58 - (w / k / 2 + 144) * (1 - f) + 9 * Math.sin(pi * q) ** 2,
+      y = installed ? 0 : -12 * Math.sin(pi * f);
+    const zoom = installed
+      ? 0.72 + 0.28 * f
+      : 0.89 +
+        0.11 * smooth(q) +
+        0.027 * Math.sin(pi * clamp((t - 0.56) / 0.62));
     const shine = smooth((t - 1.04) / 0.77),
       light = -325 + shine * 535;
     g.save();
@@ -103,9 +110,11 @@ export function playIntro(root) {
     g.fillRect(-75, -75, 150, 150);
     g.save();
     g.rotate(
-      -Math.PI * 0.78 +
-        (f - 1) * Math.PI * 2.3 -
-        0.58 * (1 - smooth((t - 0.32) / 0.8)),
+      installed
+        ? -Math.PI * 0.78 + 2 * pi * f
+        : -Math.PI * 0.78 +
+            (f - 1) * Math.PI * 2.3 -
+            0.58 * (1 - smooth((t - 0.32) / 0.8)),
     );
     let seam = new Path2D();
     seam.moveTo(-10, -84);
@@ -174,21 +183,22 @@ export function playIntro(root) {
   const start = performance.now();
   function draw(now) {
     const elapsed = Math.max(0, now - start);
-    if (elapsed >= 2250) return finish();
+    if (elapsed >= duration) return finish();
     const d = Math.min(
       devicePixelRatio,
       2,
       1920 / Math.max(innerWidth, innerHeight),
     );
     frame(
-      elapsed / 1000,
+      (elapsed / duration) * 2.25,
       Math.round(innerWidth * d),
       Math.round(innerHeight * d),
     );
-    if (elapsed > 2050) overlay.style.opacity = (2250 - elapsed) / 200;
+    if (elapsed > duration - 200)
+      overlay.style.opacity = (duration - elapsed) / 200;
     raf = requestAnimationFrame(draw);
   }
-  const timeout = setTimeout(finish, 2400);
+  const timeout = setTimeout(finish, duration + 150);
   overlay.append(c);
   overlay.onclick = finish;
   window.addEventListener("keydown", skip);

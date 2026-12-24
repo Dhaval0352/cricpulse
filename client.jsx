@@ -2039,4 +2039,4 @@ function App() {
   );
 }
 createRoot(document.getElementById("root")).render(<App />);
-if (!demo) playIntro(document.getElementById("root"));
+if (!demo) playIntro(document.getElementById("root"), !website);
