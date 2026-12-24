@@ -168,6 +168,8 @@ test(
       (await req(p + "ask", { question: "tell me the score" }, token)).answer,
       /after/,
     );
+    const reply = await req(p + "ask", { question: "How many sixes have been hit?" }, token);
+    assert.equal(reply.answer, b.event === 6 ? "1 six" : "0 sixes");
     const line = (await req(p + "balls?since=" + (b.seq - 1))).balls[0]
       .commentary;
     assert.ok(line.endsWith(" · " + b.runs + "/" + b.wickets));

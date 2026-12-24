@@ -1,5 +1,11 @@
 # CricPulse release checks • 24 December 2026
 
+## Recovery build 029fa19bfa37fb88
+
+All 50 live clients received deliveries 62004–62007 in order (200/200). Maximum observed timestamp difference was 89 ms, subject to clock skew. Reconnect replay passed. The snapshot included an 18.597-second gap before 61955. The short test cannot establish continuous uptime.
+
+Ask the match returned correct top scorer and run rate but declined a six count. Local replay through 62014 now returns 7 sixes. Verify the new answers after the next rebuild.
+
 ## Public deployment before the recovery update
 
 The live site served build 6fb8ca1452b3c046. In a short read-only test, 50 connected clients each received four ordered balls (61712–61715). All 200 observations were within 300 ms of their server timestamps. The timestamps depend on client and server clocks. This sample is not a sustained throughput guarantee.

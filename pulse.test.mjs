@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import WebSocket from "ws";
-import { bowl, points } from "./engine.mjs";
+import { bowl, points, extraAnswer } from "./engine.mjs";
 test("extras, boundaries, legal overs and scoring", () => {
   let b = bowl(null, "Wd");
   b = bowl(b, "Nb");
@@ -119,4 +119,19 @@ test("16.1 means over 17 is running, 18 is open, and a wide also locks its over"
   assert.equal(targetFor(b), null);
   while (!b.end) b = bowl(b, 0);
   assert.deepEqual(targetFor(b), { innings: 2, over: 1 });
+});
+
+test("innings totals distinguish boundaries, extras and scoped questions", () => {
+  const balls = [];
+  for (const event of [6, "Wd", 4, "Nb", 6, 4, "W"])
+    balls.push(bowl(balls.at(-1) ?? null, event));
+  for (const [question, expected] of [
+    ["How many sixes have been hit?", "2 sixes"],
+    ["Kitne chauke lage hain?", "2 fours"],
+    ["Total boundaries", "4 boundaries"],
+    ["Extras", "2 extras"],
+    ["How many balls are left?", "115 balls left"],
+    ["How many sixes in the last over?", undefined],
+    ["How many sixes did Roy hit?", undefined],
+  ]) assert.equal(extraAnswer(question, balls), expected);
 });

@@ -96,14 +96,38 @@ export function extraAnswer(q, balls) {
     .toLowerCase()
     .replace(/[?.!]+$/, "");
   const b = balls.at(-1);
+  if (!b) return;
   if (
     /^(what is |what's |show |tell me )?(the )?(current( score)?|live score|score now|score|score kya hai)$/.test(
       clean,
     )
   )
     return b.runs + "/" + b.wickets + " after " + b.overs + " overs";
-  if (/^(how many )?boundaries( have been hit)?$/.test(clean))
-    return balls.filter((x) => [4, 6].includes(x.event)).length + " boundaries";
+  if (/^(what is |what's )?(the )?(current )?run rate$/.test(clean))
+    return b.rate + " runs per over";
+  if (/^how many wickets( have fallen)?$/.test(clean))
+    return b.wickets + (b.wickets === 1 ? " wicket" : " wickets");
+  if (/^(how many )?balls (are )?(left|remaining)$/.test(clean)) {
+    const left = b.end ? 0 : 120 - b.legal;
+    return left + (left === 1 ? " ball left" : " balls left");
+  }
+
+  const count = clean.match(
+    /^(?:how many |total |kitne )?(sixes|6s|chhakke|fours|4s|chauke|boundaries|wides|no[ -]?balls|extras)(?: have been hit| have been bowled| lage hain?)?(?: so far| in this innings)?$/,
+  );
+  if (count) {
+    const stat = count[1]
+      .replace(/^(6s|chhakke)$/, "sixes")
+      .replace(/^(4s|chauke)$/, "fours")
+      .replace(/^no[ -]?balls$/, "no balls");
+    const events = {
+      sixes: [6], fours: [4], boundaries: [4, 6],
+      wides: ["Wd"], "no balls": ["Nb"], extras: ["Wd", "Nb"],
+    };
+    const total = balls.filter((x) => events[stat].includes(x.event)).length;
+    const singular = stat.replace(/ies$/, "y").replace(/xes$/, "x").replace(/s$/, "");
+    return total + " " + (total === 1 ? singular : stat);
+  }
   if (/^(what is the )?projected( final)? score$/.test(clean))
     return b.end
       ? "Final score: " + b.runs
