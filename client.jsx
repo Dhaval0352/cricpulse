@@ -1107,10 +1107,10 @@ function App() {
         const session = await response.json();
         if (!disposed && epoch === sessionEpoch.current) A(session);
       } catch {
-        if (!disposed && attempt < 4)
+        if (!disposed && epoch === sessionEpoch.current)
           timer = setTimeout(
             () => restoreSession(attempt + 1),
-            1500 * 2 ** attempt,
+            Math.min(60000, 1500 * 2 ** Math.min(attempt, 6)),
           );
       } finally {
         if (!disposed) setReady(true);
@@ -1183,7 +1183,7 @@ function App() {
   async function request(path, data) {
     const epoch = sessionEpoch.current;
     const r = await fetch("/api/" + path, {
-      signal: path === "matches" ? AbortSignal.timeout(10000) : undefined,
+      signal: AbortSignal.timeout(path === "matches" ? 10000 : 20000),
       method: data ? "POST" : "GET",
       headers: {
         "Content-Type": "application/json",
@@ -1199,6 +1199,7 @@ function App() {
       path !== "auth/signup"
     )
       clearSession();
+    if (r.status === 503) throw Error("CricPulse is temporarily unavailable. Please try again shortly.");
     const x = await r.json().catch(() => null);
     if (!x) throw Error("Server unavailable. Please try again.");
     if (!r.ok) {

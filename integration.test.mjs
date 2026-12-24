@@ -11,7 +11,7 @@ import { join } from "node:path";
 import WebSocket from "ws";
 import { history } from "./history.mjs";
 import { bowl, points } from "./engine.mjs";
-async function fixture(t, provider = "") {
+async function fixture(t, provider = "", age = 0) {
   const dir = mkdtempSync(join(tmpdir(), "cric-"));
   const DB = join(dir, "demo.db");
   const password = randomUUID();
@@ -20,6 +20,7 @@ async function fixture(t, provider = "") {
   let b = null;
   for (let i = 0; i < 240; i++) {
     b = bowl(b, 1);
+    b.time -= age;
     log.append(b);
   }
   db.close();
@@ -300,4 +301,12 @@ test("private feedback: guest submission, admin-only inbox, status and throttlin
     headers: { Authorization: "Bearer " + admin },
   });
   assert.equal(r.headers.get("cache-control"), "no-store");
+});
+
+test("restart after downtime advances once without replaying invented balls", async (t) => {
+  const { req } = await fixture(t, "", 19000);
+  const snapshot = await req("matches");
+  assert.equal(snapshot.recent[0].seq, 241);
+  assert.equal(snapshot.recent[1].seq, 240);
+  assert.deepEqual(await req("health"), { status: "ok" });
 });

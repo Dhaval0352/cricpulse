@@ -89,6 +89,8 @@ function replay(cursor) {
 }
 hub.on("connection", (c, r) => {
   c.on("error", () => c.terminate());
+  c.alive = true;
+  c.on("pong", () => { c.alive = true; });
   const q = new URL(r.url, "http://local").searchParams,
     n = Number(q.get("since") || 0);
   if (
@@ -117,6 +119,18 @@ hub.on("connection", (c, r) => {
   }
   pump();
 });
+// Release dead mobile connections even when TCP never reports a close.
+setInterval(() => {
+  for (const c of hub.clients) {
+    if (c.readyState !== 1) continue;
+    if (!c.alive) c.terminate();
+    else {
+      c.alive = false;
+      c.ping();
+    }
+  }
+}, 30000).unref();
+
 const enabled = !!(env.AI_URL && env.AI_KEY && env.AI_MODEL);
 const admit = quota(db),
   comment = commentator(db, ai);
@@ -219,15 +233,28 @@ function tick() {
   });
   return b;
 }
-if (!last) tick();
-else
-  console.error(
-    JSON.stringify({
-      event: "resume",
-      seq: last.seq,
-      gapMs: Date.now() - last.time,
-    }),
-  );
+const cadence = 2500;
+function startSimulator() {
+  if (!last) tick();
+  else {
+    const gapMs = Date.now() - last.time;
+    console.error(JSON.stringify({ event: "resume", seq: last.seq, gapMs }));
+    // Resume with one actual delivery. Never invent a backlog during downtime.
+    if (gapMs >= cadence) tick();
+  }
+  function advance() {
+    const gapMs = Date.now() - last.time;
+    if (gapMs > 3000)
+      console.warn(JSON.stringify({ event: "slow_tick", seq: last.seq, gapMs }));
+    if (gapMs >= cadence || gapMs < 0) tick();
+    schedule();
+  }
+  function schedule() {
+    const age = Math.max(0, Date.now() - last.time);
+    setTimeout(advance, Math.max(1, cadence - age));
+  }
+  schedule();
+}
 setInterval(() => {
   const rssMB = Math.round(process.memoryUsage().rss / 1048576);
   console.info(
@@ -240,8 +267,12 @@ setInterval(() => {
     }),
   );
 }, 60000).unref();
-setInterval(tick, 2500);
-app.get("/api/health", (r, s) => s.json({ status: "ok" }));
+app.get("/api/health", (r, s) => {
+  s.set("Cache-Control", "no-store");
+  if (!last || Date.now() - last.time > 8500)
+    return s.status(503).json({ status: "stalled" });
+  s.json({ status: "ok" });
+});
 const fail = (s, status, error) => s.status(status).json({ error });
 const windows = new Map();
 function limited(key, n, ms) {
@@ -604,5 +635,8 @@ app.use((e, r, s, next) =>
 
 server.listen(
   { port: Number(env.PORT ?? 3000), host: env.IP || "0.0.0.0" },
-  () => console.log("Listening", server.address().port),
+  () => {
+    console.log("Listening", server.address().port);
+    startSimulator();
+  },
 );

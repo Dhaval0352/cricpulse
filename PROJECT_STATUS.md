@@ -1,5 +1,11 @@
 # CricPulse release checks • 24 December 2026
 
+## Follow-up checks on d5658fa621d74df4
+
+The deployed JS matched the local build. Five clients received 20 ordered updates and replay passed. A 19.311 s gap followed delivery 62121. Deplexo subsequently returned intermittent 503 pages for health and match history. On recovery, 62122–62211 were contiguous with maximum interval 2504 ms. The host logged resume at 62121 after 16809 ms and the previous scheduler waited another 2500 ms. The later 503 cause remains unconfirmed.
+
+Candidate 00b17debacfb382c passed 23 local tests and a 50-client local smoke test. After rebuilding, compare resume and slow_tick events with 503 timestamps. The installed shell can recover cached assets only after a successful online install.
+
 ## Recovery build 029fa19bfa37fb88
 
 All 50 live clients received deliveries 62004–62007 in order (200/200). Maximum observed timestamp difference was 89 ms, subject to clock skew. Reconnect replay passed. The snapshot included an 18.597-second gap before 61955. The short test cannot establish continuous uptime.

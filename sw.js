@@ -45,17 +45,21 @@ self.addEventListener("fetch", (e) => {
     return;
   // Only static assets above can fall back. Never cache auth, chat or API responses.
   async function load() {
-    let response;
+    const cached = await caches.match(url.pathname === "/" ? "/" : e.request, {
+      cacheName: version,
+    }).catch(() => undefined);
+    if (cached && url.searchParams.get("v") === "__BUILD__") return cached;
+    // Bound the wait for headers, without aborting a body already streaming.
+    const controller = new AbortController();
+    const timer = cached ? setTimeout(() => controller.abort(), 5000) : null;
     try {
-      response = await fetch(e.request);
-      if (response.status < 500) return response;
-    } catch {}
-    const cache = await caches.open(version);
-    return (
-      (await cache.match(url.pathname === "/" ? "/" : e.request)) ||
-      response ||
-      Response.error()
-    );
+      const response = await fetch(e.request, { signal: controller.signal });
+      return response.status >= 500 && cached ? cached : response;
+    } catch {
+      return cached || Response.error();
+    } finally {
+      clearTimeout(timer);
+    }
   }
   e.respondWith(load());
 });
