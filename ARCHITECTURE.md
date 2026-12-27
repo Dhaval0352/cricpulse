@@ -1,5 +1,19 @@
 # Design and walkthrough
-React → Express HTTP + ws → SQLite WAL. The simulator runs every 2.5 seconds. engine.mjs computes batting state, extras, strike changes and legal balls. server.mjs commits a delivery and any settlement together before fan-out. One process owns writes. There is no coordination across replicas.
+
+```mermaid
+flowchart LR
+  UI[React website and installed PWA] <-->|HTTP| API[Express API]
+  UI <-->|Replay and live events| WS[WebSocket server]
+  Engine[Cricket engine] --> Tick[Simulation and settlement]
+  Tick -->|Commit first| DB[(SQLite WAL)]
+  Tick -->|After commit| WS
+  DB -->|Ordered replay| WS
+  API <--> DB
+  API <-->|Questions and moderation| AI[Optional AI provider]
+  Tick -->|Async commentary| AI
+```
+
+The simulator runs every 2.5 seconds. engine.mjs computes batting state, extras, strike changes and legal balls. server.mjs commits a delivery and any settlement together before fan-out. One process owns writes. There is no coordination across replicas.
 
 ## Storage and guarantees
 users has unique email and salted scrypt hashes. sessions stores hashes of opaque bearer tokens, expires after 24 hours and supports logout. balls.seq is the durable cursor across alternating innings. picks uses (uid, inning, overNo) as its primary key to prevent double submissions. chat is ordered by id. Bound parameters, limited request sizes, same-origin hosting, Helmet and server-side roles protect the API. history.mjs stores a full checkpoint at sequence 1, 101, 201 and so on, plus the event and timestamp for each intervening row. Replay reconstructs at most 99 preceding events before the requested range. Commentary uses a shared phrases table. Historical scoring rules must remain deterministic across upgrades. REST streams bounded pages up to the sequence at request time. Monitor disk usage including chat and prediction records.

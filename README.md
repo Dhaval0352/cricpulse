@@ -4,6 +4,15 @@
 
 A mobile-first entry for Krikbuzz Live. Follow a simulated T20 innings, predict the next over, chat with fans and query the scoreboard. Scores are synthetic. No external cricket feed is required.
 
+## Test logins and feature status
+
+- **Guest** — Open the match without signing in to check the score and commentary.
+- **Fan** — Choose Sign in → Create account. Enter a name, a unique test email and a disposable password of 8–128 characters. Sign out and sign back in with those credentials to test session handling. No shared account is required.
+- **Admin** — For local testing only, copy [the environment template](.env.example) and set a fresh admin email and password before starting with a new database. Use those values in the same sign-in form. Public admin credentials are intentionally omitted.
+- **Implemented** — Simulated T20, scorecard, ordered replay, predictions, leaderboard, chat, match questions, recaps, private feedback and installable PWA.
+- **Conditional** — Generated commentary and model-assisted moderation require provider configuration and quota. Offline viewing needs a prior online visit. Email verification requires mail configuration.
+- **Limitations** — Single simulator instance. Restarts interrupt delivery. Redis replication and wicket notifications are absent. See [release checks](PROJECT_STATUS.md).
+
 ## Run locally
 Install Node.js 24 and npm. In PowerShell from the extracted project folder run
 
